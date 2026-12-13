@@ -4,9 +4,10 @@ from aiogram import Router, types
 from aiogram.filters import Command, CommandStart, CommandObject
 from loguru import logger
 
+from app.config import settings
 from app.db.models import User
 from app.db.repository import Repository
-from app.bot.keyboards.inline import library_keyboard
+from app.bot.keyboards.inline import library_keyboard, webapp_open_keyboard
 
 router = Router(name="commands")
 
@@ -45,9 +46,11 @@ async def cmd_start(
         "/library — Список сохранённых материалов\n"
         "/collections — Папки и коллекции\n"
         "/stats — Статистика библиотеки\n"
+        "/del — Удалить материал (ответом на сообщение)\n"
         "/help — Подробная справка"
     )
-    await message.answer(text, parse_mode="HTML")
+    kb = webapp_open_keyboard(settings.WEBAPP_URL) if settings.WEBAPP_URL else None
+    await message.answer(text, reply_markup=kb, parse_mode="HTML")
 
 
 @router.message(Command("help"))
@@ -100,7 +103,12 @@ async def cmd_library(
         return
 
     text = f"📚 <b>Ваша медиабиблиотека</b> (Страница {page}):\nВыберите материал для просмотра деталей или управления:"
-    kb = library_keyboard(current_items, page=page, has_next=has_next)
+    kb = library_keyboard(
+        current_items,
+        page=page,
+        has_next=has_next,
+        webapp_url=settings.WEBAPP_URL or None,
+    )
     await message.answer(text, reply_markup=kb, parse_mode="HTML")
 
 
@@ -171,3 +179,39 @@ async def cmd_stats(
         f"<b>По источникам:</b>\n{platforms_str}"
     )
     await message.answer(text, parse_mode="HTML")
+
+
+@router.message(Command("del"))
+async def cmd_del(
+    message: types.Message,
+    db_user: User,
+    repo: Repository,
+) -> None:
+    """Soft-delete a saved item when sent as a reply to its chat message."""
+    reply = message.reply_to_message
+    if not reply:
+        await message.reply(
+            "↩️ Отправьте <code>/del</code> ответом на сообщение с сохранённым материалом.",
+            parse_mode="HTML",
+        )
+        return
+
+    item = await repo.find_item_by_chat_message_id(
+        user_id=db_user.id,
+        chat_id=message.chat.id,
+        message_id=reply.message_id,
+    )
+    if not item:
+        await message.reply(
+            "🔍 Не нашёл материал, связанный с этим сообщением (возможно, он уже удалён).",
+            parse_mode="HTML",
+        )
+        return
+
+    await repo.soft_delete_item(item_id=item.id, user_id=db_user.id, source="bot")
+    title = (item.title or "Без названия").strip()[:60]
+    await message.reply(
+        f"🗑 <b>«{title}»</b> перемещён в корзину.\n"
+        f"<i>Восстановить можно в веб-приложении в течение {settings.PURGE_AFTER_DAYS} дней.</i>",
+        parse_mode="HTML",
+    )

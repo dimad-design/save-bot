@@ -1,0 +1,10 @@
+{
+  "name": "Save Library",
+  "short_name": "Library",
+  "description": "Personal media and bookmarks library",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait"
+}

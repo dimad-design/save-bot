@@ -1,10 +1,22 @@
 from __future__ import annotations
 
-from typing import List, Sequence
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from typing import List, Optional, Sequence
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.db.models import Collection, Item
+
+
+def webapp_open_keyboard(webapp_url: str) -> InlineKeyboardMarkup:
+    """Single button that opens the private Telegram Mini App."""
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text="📱 Открыть библиотеку",
+            web_app=WebAppInfo(url=webapp_url),
+        )
+    )
+    return builder.as_markup()
 
 
 def item_actions_keyboard(item_id: str) -> InlineKeyboardMarkup:
@@ -41,11 +53,29 @@ def library_keyboard(
     items: Sequence[Item],
     page: int = 1,
     has_next: bool = False,
+    webapp_url: Optional[str] = None,
 ) -> InlineKeyboardMarkup:
     """Library viewer keyboard with item buttons and pagination."""
     builder = InlineKeyboardBuilder()
+    if webapp_url:
+        builder.row(
+            InlineKeyboardButton(
+                text="📱 Открыть библиотеку",
+                web_app=WebAppInfo(url=webapp_url),
+            )
+        )
     for item in items:
-        badge = {"video": "🎬", "photo": "🖼", "document": "📄", "audio": "🎵"}.get(item.item_type, "📦")
+        badge = {
+            "repo": "🐙",
+            "inspiration": "✨",
+            "tool": "🛠",
+            "article": "📰",
+            "video": "🎬",
+            "read-later": "🔖",
+            "photo": "🖼",
+            "document": "📄",
+            "audio": "🎵",
+        }.get(item.item_type, "📦")
         title = item.title or "Без названия"
         if len(title) > 30:
             title = title[:27] + "..."

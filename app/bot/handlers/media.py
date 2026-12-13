@@ -4,7 +4,10 @@ from aiogram import Router, types, Bot, F
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db.models import User
+from app.db.repository import Repository
+from app.enrich.service import enrich_item
 from app.ingest.base import IngestInput
 from app.ingest.manager import default_ingest_manager
 from app.bot.keyboards.inline import item_actions_keyboard
@@ -46,11 +49,41 @@ async def handle_direct_media_message(
             return
 
         item, raw = results[0]
+        repo = Repository(session)
+        event_source = "sync" if settings.APP_MODE == "sync" else "bot"
+        try:
+            await enrich_item(
+                session=session,
+                item=item,
+                user_text=message.caption,
+                record_update_event=False,
+                event_source=event_source,
+            )
+        except Exception as enrich_err:
+            logger.warning(f"Enrichment failed for media item {item.id}: {enrich_err}")
+
+        await repo.record_event(
+            item_id=item.id,
+            action="added",
+            source=event_source,
+            payload={
+                "title": item.title,
+                "source_platform": item.source_platform,
+                "item_type": item.item_type,
+                "tags": (item.tags_text.split() if item.tags_text else []),
+            },
+        )
+
         type_labels = {
             "photo": "🖼 Фотография",
             "video": "🎬 Видео",
             "document": "📄 Документ",
             "audio": "🎵 Аудио",
+            "inspiration": "✨ Вдохновение",
+            "repo": "🐙 Репозиторий",
+            "tool": "🛠 Инструмент",
+            "article": "📰 Статья",
+            "read-later": "🔖 Прочитать позже",
         }
         item_label = type_labels.get(item.item_type, "📦 Файл")
         file_size_mb = item.file_size / (1024 * 1024)

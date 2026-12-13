@@ -140,17 +140,8 @@ async def cb_del_confirm(
     short_title = raw_title[:45] + "..." if len(raw_title) > 45 else raw_title
     short_title = short_title.strip('"').strip('“').strip('”')
 
-    # Delete from storage (Cloudflare R2 / local)
-    storage = get_storage_provider()
-    try:
-        await storage.delete(item.storage_key)
-        if item.thumb_key:
-            await storage.delete(item.thumb_key)
-    except Exception as st_err:
-        logger.warning(f"Error deleting {item.storage_key} from storage: {st_err}")
-
-    # Delete from DB
-    await repo.delete_item(item_id=item.id, user_id=db_user.id)
+    # Soft delete in DB + append 'deleted' event (R2 files purged after retention window)
+    await repo.soft_delete_item(item_id=item.id, user_id=db_user.id, source="bot")
 
     # Delete all associated messages from the Telegram chat (user's link, bot's card, media files)
     meta = dict(item.meta_info or {})
@@ -167,7 +158,7 @@ async def cb_del_confirm(
             except Exception as del_err:
                 logger.debug(f"Could not delete message {msg_id} in chat {chat_id}: {del_err}")
 
-    await callback.answer(f"🗑 Пост «{short_title}» и связанные сообщения удалены!", show_alert=False)
+    await callback.answer(f"🗑 Пост «{short_title}» перемещён в корзину (30 дн.).", show_alert=False)
 
 
 @router.callback_query(F.data.startswith("view_item:"))

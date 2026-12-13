@@ -3,12 +3,14 @@ from __future__ import annotations
 from typing import Any, Awaitable, Callable, Dict
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject, User as TgUser
+from loguru import logger
 
+from app.config import settings
 from app.db.repository import Repository
 
 
 class UserMiddleware(BaseMiddleware):
-    """Automatically fetches or registers the database User on incoming events."""
+    """Automatically fetches or registers the database User on incoming events and enforces allowlist."""
 
     async def __call__(
         self,
@@ -18,6 +20,11 @@ class UserMiddleware(BaseMiddleware):
     ) -> Any:
         tg_user: TgUser | None = data.get("event_from_user")
         repo: Repository | None = data.get("repo")
+
+        if tg_user and settings.ALLOWED_TELEGRAM_ID is not None:
+            if tg_user.id != settings.ALLOWED_TELEGRAM_ID:
+                logger.warning(f"Ignoring update from unauthorized Telegram user {tg_user.id}")
+                return None
 
         if tg_user and repo:
             db_user = await repo.get_or_create_user(

@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Item, User
+from app.db.repository import Repository
+from app.enrich.service import enrich_item
 from app.ingest.base import IngestInput, RawItem
 from app.ingest.manager import default_ingest_manager, extract_first_url
 from app.ingest.media_utils import parse_duration_seconds
@@ -126,6 +128,34 @@ async def handle_link_message(
             )
             return
 
+        # Enrich each saved item (hashtags, OG/GitHub, DeepSeek, optional Workers AI embedding)
+        # and record an 'added' event in the audit journal.
+        repo = Repository(session)
+        event_source = "sync" if settings.APP_MODE == "sync" else "bot"
+        for it, _ in results:
+            try:
+                await enrich_item(
+                    session=session,
+                    item=it,
+                    user_text=message.text,
+                    record_update_event=False,
+                    event_source=event_source,
+                )
+            except Exception as enrich_err:
+                logger.warning(f"Enrichment failed for item {it.id}: {enrich_err}")
+            await repo.record_event(
+                item_id=it.id,
+                action="added",
+                source=event_source,
+                payload={
+                    "title": it.title,
+                    "source_url": it.source_url,
+                    "source_platform": it.source_platform,
+                    "item_type": it.item_type,
+                    "tags": (it.tags_text.split() if it.tags_text else []),
+                },
+            )
+
         sent_media_ids: List[int] = []
 
         # Send media back to chat if enabled (like @saveasbot)
@@ -142,9 +172,10 @@ async def handle_link_message(
                         continue
                     input_file = FSInputFile(raw.media_path, filename=raw.filename)
                     caption = _build_caption(item, raw, total_count=len(results), total_size_mb=total_size_mb) if idx == 0 else None
-                    if item.item_type == "photo":
+                    media_kind = raw.item_type if raw else item.item_type
+                    if media_kind == "photo":
                         media_group.append(types.InputMediaPhoto(media=input_file, caption=caption, parse_mode="HTML"))
-                    elif item.item_type == "video":
+                    elif media_kind == "video":
                         thumb_file = FSInputFile(raw.thumb_path) if raw.thumb_path and raw.thumb_path.exists() else None
                         w = (raw.metadata or {}).get("width") or (item.meta_info or {}).get("width")
                         h = (raw.metadata or {}).get("height") or (item.meta_info or {}).get("height")
@@ -179,7 +210,8 @@ async def handle_link_message(
 
                         try:
                             sent_msg = None
-                            if item.item_type == "video":
+                            media_kind = raw.item_type if raw else item.item_type
+                            if media_kind == "video":
                                 thumb_file = FSInputFile(raw.thumb_path) if raw.thumb_path and raw.thumb_path.exists() else None
                                 w = (raw.metadata or {}).get("width") or (item.meta_info or {}).get("width")
                                 h = (raw.metadata or {}).get("height") or (item.meta_info or {}).get("height")
@@ -199,14 +231,14 @@ async def handle_link_message(
                                 if dur:
                                     video_kwargs["duration"] = dur
                                 sent_msg = await message.answer_video(**video_kwargs)
-                            elif item.item_type == "photo":
+                            elif media_kind == "photo":
                                 sent_msg = await message.answer_photo(
                                     photo=input_file,
                                     caption=caption,
                                     parse_mode="HTML",
                                     reply_markup=item_actions_keyboard(item.id),
                                 )
-                            elif item.item_type == "audio":
+                            elif media_kind == "audio":
                                 sent_msg = await message.answer_audio(
                                     audio=input_file,
                                     caption=caption,

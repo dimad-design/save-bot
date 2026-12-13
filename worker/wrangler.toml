@@ -1,0 +1,22 @@
+name = "save-bot-trap"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+# Create D1 database first:
+#   npx wrangler d1 create save-bot-updates
+# Then replace database_id below and run:
+#   npm run db:migrate:remote
+[[d1_databases]]
+binding = "DB"
+database_name = "save-bot-updates"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+# Set to "true" to send an instant confirmation message when Mac is offline
+INSTANT_REPLY = "false"
+
+# Set secrets via:
+#   npx wrangler secret put ALLOWED_TELEGRAM_ID
+#   npx wrangler secret put WEBHOOK_SECRET
+#   npx wrangler secret put SYNC_AUTH_TOKEN
+#   npx wrangler secret put BOT_TOKEN   # only needed if INSTANT_REPLY = "true"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Tuple
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -16,14 +17,53 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_async_database_url(url: str) -> Tuple[str, dict]:
+    """
+    Normalize a PostgreSQL or SQLite URL for SQLAlchemy async engine.
+    - Converts postgres:// and postgresql:// to postgresql+asyncpg://
+    - Translates ?sslmode=require (Neon / libpq style) into asyncpg connect_args={"ssl": "require"}
+      and strips unsupported query params (sslmode, channel_binding).
+    """
+    if not url:
+        return url, {}
+
+    if url.startswith("postgres://"):
+        url = "postgresql+asyncpg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+
+    connect_args: dict = {}
+    if url.startswith("postgresql+asyncpg://"):
+        parts = urlsplit(url)
+        query_items = parse_qsl(parts.query, keep_blank_values=True)
+        filtered = []
+        for k, v in query_items:
+            if k == "sslmode":
+                if v in ("require", "verify-ca", "verify-full"):
+                    connect_args["ssl"] = "require"
+            elif k == "channel_binding":
+                continue
+            else:
+                filtered.append((k, v))
+        url = urlunsplit(
+            (parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment)
+        )
+
+    return url, connect_args
+
+
 # Ensure local sqlite directory exists if using sqlite
 if "sqlite" in settings.DATABASE_URL:
     settings.ensure_directories()
 
+_db_url, _connect_args = normalize_async_database_url(settings.DATABASE_URL)
+
 engine: AsyncEngine = create_async_engine(
-    settings.DATABASE_URL,
+    _db_url,
     echo=False,
     future=True,
+    pool_pre_ping=True,
+    connect_args=_connect_args,
 )
 
 AsyncSessionLocal = async_sessionmaker(
