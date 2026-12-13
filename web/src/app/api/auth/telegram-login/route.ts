@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  SESSION_COOKIE_NAME,
+  sessionCookie,
   signSessionToken,
   TelegramLoginWidgetPayload,
   verifyTelegramLoginWidget,
@@ -29,14 +29,6 @@ export async function POST(request: NextRequest) {
 
   const token = await signSessionToken(user.id, sessionSecret);
   const res = NextResponse.json({ ok: true, user });
-  res.cookies.set({
-    name: SESSION_COOKIE_NAME,
-    value: token,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  res.cookies.set(sessionCookie(token, "lax"));
   return res;
 }

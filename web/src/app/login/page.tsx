@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Loader2 } from "lucide-react";
+import { Lock, Loader2, Send } from "lucide-react";
+import { Button } from "@/components/ui";
 
 declare global {
   interface Window {
@@ -13,13 +14,11 @@ declare global {
         expand?: () => void;
       };
     };
-    onTelegramAuth?: (user: Record<string, unknown>) => void;
   }
 }
 
 export default function LoginPage() {
   const router = useRouter();
-  const widgetRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<"checking" | "widget" | "error">("checking");
   const [errorMsg, setErrorMsg] = useState<string>("");
 
@@ -49,9 +48,7 @@ export default function LoginPage() {
       return;
     }
 
-    // Regular browser: mount Telegram Login Widget
-    setStatus("widget");
-    window.onTelegramAuth = async (user: Record<string, unknown>) => {
+    const signIn = async (user: Record<string, unknown>) => {
       setStatus("checking");
       try {
         const res = await fetch("/api/auth/telegram-login", {
@@ -62,8 +59,11 @@ export default function LoginPage() {
         if (res.ok) {
           router.replace("/");
         } else {
-          const data = await res.json().catch(() => ({}));
-          setErrorMsg(data.error || "Доступ запрещён");
+          setErrorMsg(
+            res.status === 403
+              ? "Telegram не подтвердил вход владельца. Попробуйте ещё раз."
+              : "Вход сейчас не работает, попробуйте позже"
+          );
           setStatus("error");
         }
       } catch {
@@ -72,19 +72,26 @@ export default function LoginPage() {
       }
     };
 
-    const botUsername = process.env.NEXT_PUBLIC_BOT_USERNAME || "savenow4later_bot";
-    if (widgetRef.current) {
-      widgetRef.current.innerHTML = "";
-      const script = document.createElement("script");
-      script.src = "https://telegram.org/js/telegram-widget.js?22";
-      script.async = true;
-      script.setAttribute("data-telegram-login", botUsername);
-      script.setAttribute("data-size", "large");
-      script.setAttribute("data-radius", "12");
-      script.setAttribute("data-onauth", "onTelegramAuth(user)");
-      script.setAttribute("data-request-access", "write");
-      widgetRef.current.appendChild(script);
+    // Back from oauth.telegram.org: /login#tgAuthResult=<base64 json>
+    const match = window.location.hash.match(/tgAuthResult=([^&]+)/);
+    if (match) {
+      history.replaceState(null, "", "/login");
+      try {
+        const b64 = match[1].replace(/-/g, "+").replace(/_/g, "/");
+        const json = decodeURIComponent(
+          Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)))
+            .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+            .join("")
+        );
+        signIn(JSON.parse(json));
+      } catch {
+        setErrorMsg("Telegram вернул непонятный ответ, попробуйте ещё раз");
+        setStatus("error");
+      }
+      return;
     }
+
+    setStatus("widget");
   }, [router]);
 
   return (
@@ -105,10 +112,14 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div ref={widgetRef} className={status === "widget" ? "flex justify-center" : "hidden"} />
-
         {status === "error" && (
           <div className="rounded-ds-lg bg-danger-soft p-3 text-label text-danger">{errorMsg}</div>
+        )}
+
+        {status !== "checking" && (
+          <Button variant="primary" size="lg" block href="/api/auth/telegram-start" icon={Send}>
+            Войти через Telegram
+          </Button>
         )}
       </div>
     </main>

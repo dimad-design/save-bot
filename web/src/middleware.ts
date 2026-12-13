@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   SESSION_COOKIE_NAME,
+  SESSION_RENEW_AFTER_SECONDS,
+  SESSION_TTL_SECONDS,
+  sessionCookie,
+  signSessionToken,
   timingSafeEqualString,
   verifySessionToken,
 } from "@/lib/auth";
@@ -47,7 +51,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  // Sliding expiry: a device that keeps opening the app stays signed in.
+  const res = NextResponse.next();
+  const issuedAt = session.exp - SESSION_TTL_SECONDS;
+  if (Math.floor(Date.now() / 1000) - issuedAt > SESSION_RENEW_AFTER_SECONDS) {
+    res.cookies.set(sessionCookie(await signSessionToken(session.telegramId, secret)));
+  }
+  return res;
 }
 
 export const config = {

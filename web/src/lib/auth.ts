@@ -1,6 +1,22 @@
 export const SESSION_COOKIE_NAME = "savelib_session";
 const MAX_AUTH_AGE_SECONDS = 86400; // 24 hours for Telegram auth payloads
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 365; // 1 year, renewed on use
+/** Re-issue the session cookie once it is older than this (sliding expiry). */
+export const SESSION_RENEW_AFTER_SECONDS = 60 * 60 * 24;
+
+/** Cookie options for the session. `none` is needed inside Telegram Web's iframe. */
+export function sessionCookie(token: string, sameSite: "lax" | "none" = "lax") {
+  const secure = process.env.NODE_ENV === "production";
+  return {
+    name: SESSION_COOKIE_NAME,
+    value: token,
+    httpOnly: true,
+    secure,
+    sameSite: secure ? sameSite : ("lax" as const),
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  };
+}
 
 const encoder = new TextEncoder();
 
@@ -160,7 +176,7 @@ export async function verifySessionToken(
   token: string | undefined,
   secret: string,
   allowedTelegramId: number
-): Promise<{ telegramId: number } | null> {
+): Promise<{ telegramId: number; exp: number } | null> {
   if (!token || !secret || !allowedTelegramId) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -174,7 +190,7 @@ export async function verifySessionToken(
   const expectedSig = toHex(await hmacSha256Raw(encoder.encode(secret), `${idStr}.${expStr}`));
   if (!timingSafeEqualHex(sig, expectedSig)) return null;
 
-  return { telegramId };
+  return { telegramId, exp };
 }
 
 export function timingSafeEqualString(a: string, b: string): boolean {
