@@ -72,6 +72,13 @@ export default function LoginPage() {
       }
     };
 
+    if (new URLSearchParams(window.location.search).get("handoff") === "expired") {
+      history.replaceState(null, "", "/login");
+      setErrorMsg("Ссылка устарела. Откройте библиотеку в Telegram и снова нажмите «Открыть в Safari».");
+      setStatus("error");
+      return;
+    }
+
     // Back from oauth.telegram.org: /login#tgAuthResult=<base64 json>
     const match = window.location.hash.match(/tgAuthResult=([^&]+)/);
     if (match) {

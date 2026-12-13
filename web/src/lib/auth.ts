@@ -201,3 +201,28 @@ export function timingSafeEqualString(a: string, b: string): boolean {
   }
   return diff === 0;
 }
+
+/** Short-lived link that signs another browser in (Telegram Mini App -> Safari). */
+const HANDOFF_TTL_SECONDS = 5 * 60;
+
+export async function signHandoffToken(telegramId: number, secret: string): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + HANDOFF_TTL_SECONDS;
+  const body = `${telegramId}.${exp}`;
+  const sig = toHex(await hmacSha256Raw(encoder.encode(secret), `handoff:${body}`));
+  return `${body}.${sig}`;
+}
+
+export async function verifyHandoffToken(
+  token: string | null | undefined,
+  secret: string,
+  allowedTelegramId: number
+): Promise<number | null> {
+  if (!token || !secret || !allowedTelegramId) return null;
+  const [idStr, expStr, sig] = token.split(".");
+  if (!idStr || !expStr || !sig) return null;
+  const id = Number(idStr);
+  const exp = Number(expStr);
+  if (id !== allowedTelegramId || !Number.isInteger(exp) || exp < Math.floor(Date.now() / 1000)) return null;
+  const expected = toHex(await hmacSha256Raw(encoder.encode(secret), `handoff:${idStr}.${expStr}`));
+  return timingSafeEqualHex(sig, expected) ? id : null;
+}

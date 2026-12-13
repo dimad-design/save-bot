@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { OpenInSafari } from "@/components/OpenInSafari";
 import { useCallback, useEffect, useState } from "react";
 import { Archive, ChevronRight, Send } from "lucide-react";
 import { SHELVES, countLabel, plural, type ShelfDef } from "@/lib/shelves";
@@ -100,6 +101,8 @@ export default function HomePage() {
             <ChevronRight size={20} {...ICON} className="text-ink-muted" />
           </Link>
         )}
+
+        <OpenInSafari />
 
         <SectionLabel>Полки</SectionLabel>
         <div className="grid grid-cols-2 sm:grid-cols-3 min-[960px]:grid-cols-4 xl:grid-cols-7 gap-x-4 gap-y-5">
