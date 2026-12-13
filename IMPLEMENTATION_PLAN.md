@@ -1,7 +1,7 @@
 # save-bot → личная библиотека: план реализации
 
 Дата: 2026-12-13
-Статус: план согласован в обсуждении, реализация не начата.
+Статус: код и тесты для этапов 0–6 реализованы локально (см. `DEPLOY.md`); остались шаги облачной настройки и деплоя (Neon, Cloudflare Worker, Vercel, backfill).
 
 ## Цель
 
@@ -53,64 +53,68 @@ Cloudflare Workers AI (bge-m3) ◄── Mac (записи) и Vercel/MCP (за�
 ## Этапы
 
 ### Этап 0. Страховка
-- [ ] Сделать копию `data/library.db` вне проекта.
-- [ ] `git init`, `.gitignore` (`.env`, `data/`, `__pycache__`, temp), приватный репозиторий на GitHub.
+- [x] Сделать копию `data/library.db` вне проекта (`~/Backups/save-bot/library-2026-12-13.db`).
+- [x] `git init`, `.gitignore` (`.env`, `data/`, `__pycache__`, `temp/`, `node_modules/`, `.next/`, `.wrangler/`).
+- [ ] Создать приватный репозиторий на GitHub и запушить (`gh repo create save-bot --private --source=. --remote=origin --push`).
 - [ ] Проверить чат с ботом и переслать заново всё, что отправлялось после 2026-11-06.
 
 ### Этап 1. База в облако (Neon Postgres + pgvector)
-- [ ] Создать проект в Neon (регион EU), включить `vector`.
-- [ ] Добавить `asyncpg` (и `pgvector`) в requirements, `DATABASE_URL` в `.env`.
-- [ ] Подключить Alembic (если его нет) и сделать начальную миграцию по текущим моделям.
-- [ ] Новые поля в `Item`: `deleted_at`, `archived_at`, `item_type` (фиксированный тип), `title`, `summary`, `search_tsv tsvector` (generated: title + summary + теги + url + текст сообщения, GIN-индекс), `embedding vector(1024)` (nullable, заполняется на этапе 4b).
-- [ ] Расширения: `pg_trgm` (триграммы, GIN-индекс на title/url) и `vector`.
-- [ ] Новая таблица `events`: `id`, `item_id`, `action` (added / updated / archived / unarchived / deleted / restored / purged), `source` (bot / web / sync / agent), `payload` JSON, `created_at`. Журнал только дописывается, записи из него не удаляются.
-- [ ] Скрипт переноса SQLite → Postgres для всех таблиц. Для каждой существующей записи создать событие `added` с исходной датой.
-- [ ] Проверить: количество записей совпадает (213), presigned URL на медиа открываются.
+- [ ] Создать проект в Neon (регион EU), включить `vector` и прописать `DATABASE_URL` в `.env`.
+- [x] Добавить `asyncpg` и `pgvector` (плюс `alembic`, `openai`, `beautifulsoup4`) в `requirements.txt`, обновить `.env.example`.
+- [x] Подключить Alembic и сделать начальную миграцию `alembic/versions/0001_initial_schema.py` по моделям.
+- [x] Новые поля в `Item`: `deleted_at`, `archived_at`, `item_type` (фиксированный тип), `title`, `summary`, `tags_text`, `search_tsv tsvector` (generated: title + summary + теги + url + текст сообщения, GIN-индекс), `embedding vector(1024)` (nullable, заполняется на этапе 4b).
+- [x] Расширения в миграции: `pg_trgm` (триграммы, GIN-индекс на title/url) и `vector` (HNSW-индекс на `embedding`).
+- [x] Новая таблица `events`: `id`, `item_id`, `action` (added / updated / archived / unarchived / deleted / restored / purged), `source` (bot / web / sync / agent), `payload` JSON, `created_at`. Журнал только дописывается, записи из него не удаляются.
+- [x] Скрипт переноса SQLite → Postgres (`scripts/migrate_sqlite_to_postgres.py`) для всех таблиц с созданием события `added` с исходной датой.
+- [ ] Применить `alembic upgrade head`, запустить `scripts/migrate_sqlite_to_postgres.py` и проверить: количество записей совпадает (213), presigned URL на медиа открываются.
 
 ### Этап 2. Ловушка на Cloudflare Worker
-- [ ] Worker с маршрутом `POST /tg/<secret>` для webhook. Проверять заголовок `X-Telegram-Bot-Api-Secret-Token`.
-- [ ] Отбрасывать апдейты не от моего Telegram ID.
-- [ ] D1-таблица `updates`: `update_id` (PK), `json`, `received_at`, `acked_at`.
-- [ ] `GET /pending` и `POST /ack` по Bearer-токену для Mac.
-- [ ] Медиа в Worker **не скачивать**: `file_id` остаётся валидным, Mac получит файл через `getFile` (лимит Bot API — 20 МБ).
-- [ ] `setWebhook` на Worker, с `secret_token`.
-- [ ] Опционально: Worker сразу отвечает «принято, обработаю, когда Mac будет онлайн».
+- [x] Worker (`worker/src/index.ts`) с маршрутом `POST /tg/<secret>` для webhook и проверкой заголовка `X-Telegram-Bot-Api-Secret-Token`.
+- [x] Отбрасывать апдейты не от моего Telegram ID (`ALLOWED_TELEGRAM_ID`).
+- [x] D1-таблица `updates` (`worker/migrations/0001_init.sql`): `update_id` (PK), `json`, `received_at`, `acked_at`.
+- [x] `GET /pending` и `POST /ack` по Bearer-токену (`SYNC_AUTH_TOKEN`) для Mac.
+- [x] Медиа в Worker **не скачивать**: `file_id` остаётся валидным, Mac получит файл через `getFile` (лимит Bot API — 20 МБ).
+- [x] Опциональный мгновенный ответ Worker (`INSTANT_REPLY=true` + `BOT_TOKEN`).
+- [ ] Задеплоить Worker в Cloudflare (`wrangler d1 create`, миграция D1, секреты, `npm run deploy`) и выполнить `setWebhook` (`scripts/set_webhook.py`).
 
 ### Этап 3. Режим синхронизации на Mac
-- [ ] Новый `APP_MODE=sync`: забрать `/pending`, для каждого апдейта вызвать `await dp.feed_update(bot, Update(**json))`, затем `ack`.
-- [ ] Хендлеры, адаптеры и инлайн-кнопки коллекций остаются как есть. Ответы бота просто приходят с задержкой.
-- [ ] Идемпотентность: не создавать дубль, если `update_id` уже обработан (хранить последний обработанный `update_id` или проверять по `events`).
-- [ ] После сохранения писать событие `added`.
-- [ ] Команда `/del` (ответом на своё сообщение): мягкое удаление и событие `deleted`.
-- [ ] launchd-агент: запуск при входе в систему и каждые 15–30 минут. Логи в `data/logs/`.
-- [ ] Выключить `DEV_MODE`, FastAPI наружу не публиковать.
+- [x] Новый `APP_MODE=sync` (`app/sync/runner.py`, `app/main.py`): забрать `/pending`, для каждого апдейта вызвать `await dp.feed_update(bot, Update.model_validate(json))`, затем `ack`.
+- [x] Хендлеры, адаптеры и инлайн-кнопки коллекций сохранены; ответы бота приходят при синке.
+- [x] Идемпотентность: таблица `processed_updates` предотвращает дубли при повторной обработке `update_id`.
+- [x] После сохранения писать событие `added` (`app/bot/handlers/links.py`, `app/bot/handlers/media.py`).
+- [x] Команда `/del` (ответом на сообщение) и кнопка удаления: мягкое удаление (`deleted_at`) и событие `deleted`.
+- [x] Конфиг `launchd`-агента (`scripts/com.savebot.sync.plist.template` + `scripts/install_launchd.sh`): запуск при входе и каждые 15 минут, логи в `data/logs/`.
+- [x] Выключить `DEV_MODE` по умолчанию (`DEV_MODE=false`, `APP_MODE=sync` в `app/config.py` и `.env.example`).
+- [ ] Установить `launchd`-агент на Mac (`./scripts/install_launchd.sh`) после настройки Neon и Worker.
 
 ### Этап 4. Обогащение
-- [ ] После ingest: метаданные (OG-теги; для GitHub — API: описание, язык, звёзды, topics).
-- [ ] DeepSeek (`deepseek-chat`, JSON-ответ): `title`, `summary`, `item_type`, 3–5 тегов. Хэштеги из сообщения важнее LLM. Ключ `DEEPSEEK_API_KEY` в `.env`.
-- [ ] Разовый backfill DeepSeek для старых 213 записей.
+- [x] После ingest: метаданные (`app/enrich/metadata.py` — OG-теги; для GitHub — API: описание, язык, звёзды, topics).
+- [x] DeepSeek (`app/enrich/llm.py`, `deepseek-chat`, JSON-ответ): `title`, `summary`, `item_type`, 3–5 тегов. Хэштеги и комментарий пользователя важнее LLM.
+- [x] Скрипт разового backfill (`scripts/backfill_enrichment.py`).
+- [ ] Добавить `DEEPSEEK_API_KEY` в `.env` и прогнать разовый backfill для старых 213 записей.
 
 ### Этап 4b. Поиск по смыслу (после того, как заработает этап 5)
-- [ ] Cloudflare Workers AI, модель `@cf/baai/bge-m3` (1024 dim), REST API с API-токеном.
-- [ ] Mac: embedding от title + summary + тегов + текста сообщения → `Item.embedding`, плюс backfill для старых записей.
-- [ ] Vercel/MCP: embedding запроса той же моделью, гибридный поиск (вектор + `tsvector`), ранжирование по сумме скоров.
-- [ ] Следить за бесплатным дневным лимитом Workers AI (одному пользователю его хватает с запасом).
-- [ ] Purge: файлы в R2 у записей с `deleted_at` старше 30 дней стираются, в журнал пишется `purged`. Сама запись (URL, заголовок) остаётся.
+- [x] Cloudflare Workers AI (`app/enrich/embeddings.py`), модель `@cf/baai/bge-m3` (1024 dim), REST API с API-токеном.
+- [x] Mac: embedding от title + summary + тегов + описания → `Item.embedding`, поддержка `--embeddings-only` в `scripts/backfill_enrichment.py`.
+- [x] Vercel/MCP (`web/src/lib/search.ts`): embedding запроса той же моделью, гибридный поиск (вектор + `tsvector` + `pg_trgm`), ранжирование по сумме скоров.
+- [x] Purge (`app/sync/purge.py`): файлы в R2 у записей с `deleted_at` старше 30 дней стираются, в журнал пишется `purged`, сама запись (URL, заголовок) остаётся.
+- [ ] Добавить `CF_ACCOUNT_ID` и `CF_AI_TOKEN` в `.env` / Vercel и запустить backfill эмбеддингов.
 
 ### Этап 5. Веб-апка на Vercel (Next.js, PWA + Telegram Mini App)
-- [ ] Next.js (App Router), прямое подключение к Neon (serverless driver), R2 через S3 SDK.
-- [ ] Авторизация: проверка `initData` (HMAC с токеном бота) плюс allowlist Telegram ID. Login Widget для браузера, httpOnly-cookie.
-- [ ] Middleware закрывает **все** маршруты, включая `/api`. Бакет R2 приватный, только presigned URL с коротким TTL.
-- [ ] Экраны: лента (по умолчанию новые), поиск (на старте `tsvector` + `pg_trgm`, после этапа 4b — гибридный), фильтры-чипы по типам и тегам, карточка записи.
-- [ ] Действия: архив / из архива, удалить (мягко, с «Отменить»), правка тегов и типа. Каждое действие пишет событие в `events` с `source=web`.
-- [ ] Кнопка «Открыть библиотеку» в боте (Mini App, `web_app` button / menu button).
-- [ ] Mobile-first, тёмная тема, медиа-превью в сетке для inspiration.
+- [x] Next.js App Router (`web/`), прямое подключение к Neon (`@neondatabase/serverless`), R2 через S3 SDK (`@aws-sdk/client-s3` + presigner).
+- [x] Авторизация (`web/src/lib/auth.ts`, `/api/auth/*`): проверка `initData` (HMAC с токеном бота) + allowlist Telegram ID; Login Widget для браузера, `httpOnly`-cookie.
+- [x] Middleware (`web/src/middleware.ts`) закрывает **все** маршруты, включая `/api`. Бакет R2 приватный, только presigned URL с коротким TTL (15 мин).
+- [x] Экраны (`web/src/components/LibraryApp.tsx`): лента (новые сверху), поиск (`tsvector` + `pg_trgm` / гибридный), фильтры-чипы по типам и тегам, карточка записи.
+- [x] Действия: архив / из архива, мягкое удаление с «Отменить» (`/api/items/[id]/restore`), правка тегов и типа; каждое действие пишет событие в `events` с `source=web`.
+- [x] Кнопка «Открыть библиотеку» в боте (`web_app` кнопка в `/start`, `/library` и menu button через `WEBAPP_URL`).
+- [x] Mobile-first, тёмная тема, PWA-манифест, медиа-превью в сетке для inspiration.
+- [ ] Задеплоить `web/` на Vercel, заполнить env-переменные (`web/.env.example`) и прописать `WEBAPP_URL` в `.env`.
 
 ### Этап 6. MCP для агента
-- [ ] MCP-эндпоинт на том же Vercel-проекте, доступ по Bearer-токену из env.
-- [ ] Инструменты: `search(query, type?, tags?, limit)`, `get(id)`, `recent(limit)`, `changes_since(timestamp)` (из `events`), опционально `archive` / `delete`.
-- [ ] Удалённые записи по умолчанию не попадают в `search`, но видны в `changes_since`.
-- [ ] Подключить в Claude как кастомный коннектор.
+- [x] MCP-эндпоинт `web/src/app/api/mcp/route.ts` на том же Vercel-проекте, доступ по Bearer-токену (`MCP_BEARER_TOKEN`).
+- [x] Инструменты: `search(query, type?, tags?, limit)`, `get(id)`, `recent(limit)`, `changes_since(timestamp)` (из `events`), `archive`, `delete`.
+- [x] Удалённые записи по умолчанию не попадают в `search`, но видны в `changes_since`.
+- [ ] Подключить `https://<vercel-domain>/api/mcp` в Claude как кастомный коннектор.
 
 ## Что не трогаем
 - Apple-авторизацию, link-token, мультипользовательность (`User`, `linked_account_id`): оставить как есть, в новой апке не использовать.
