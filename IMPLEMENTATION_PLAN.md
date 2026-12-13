@@ -21,11 +21,11 @@
 
 ## Текущее состояние (на 2026-12-13)
 
-- Код лежит только локально в `~/Documents/Projects/save-bot`, **git не инициализирован**.
+- Код в git, приватный репозиторий `dimad-design/save-bot` на GitHub.
 - Python-монолит: FastAPI + aiogram 3.x (long-polling, `MemoryStorage`), `APP_MODE=all|api|bot`.
 - Пайплайн ingest: `SourceAdapter` → `RawItem` → `StorageProvider` → `Repository`. Десять адаптеров (instagram, pinterest, twitter, linkedin, dribbble, cosmos, social/yt-dlp, direct_url, generic_web, telegram).
 - Хранилище: `S3StorageProvider` → R2, бакет `save-bot-media`, ключи `{user_id}/{item_id}/{filename}`, presigned URL.
-- БД: SQLAlchemy 2.0 async + aiosqlite, `data/library.db` (213 записей, последняя от 2026-11-06). Модели: `User`, `Item`, `Collection`, `Tag`, `item_collections`, `item_tags`.
+- БД: Neon Postgres (213 записей перенесены из `data/library.db`, последняя от 2026-11-06); SQLite оставлена как резервная копия. Модели: `User`, `Item`, `Collection`, `Tag`, `item_collections`, `item_tags`.
 - API `/api/v1` (items, collections, stats, auth) и встроенная галерея `web.py`. `DEV_MODE=true`.
 - В `docker-compose.yml` описаны redis и postgres (pgvector), но в коде они не используются. `asyncpg` нет в requirements.
 - Бот сейчас не запущен. Сообщения, отправленные после 2026-11-06, скорее всего потеряны.
@@ -55,18 +55,18 @@ Cloudflare Workers AI (bge-m3) ◄── Mac (записи) и Vercel/MCP (за�
 ### Этап 0. Страховка
 - [x] Сделать копию `data/library.db` вне проекта (`~/Backups/save-bot/library-2026-12-13.db`).
 - [x] `git init`, `.gitignore` (`.env`, `data/`, `__pycache__`, `temp/`, `node_modules/`, `.next/`, `.wrangler/`).
-- [ ] Создать приватный репозиторий на GitHub и запушить (`gh repo create save-bot --private --source=. --remote=origin --push`).
-- [ ] Проверить чат с ботом и переслать заново всё, что отправлялось после 2026-11-06.
+- [x] Создать приватный репозиторий на GitHub и запушить: `dimad-design/save-bot`.
+- [~] ~~Переслать заново всё, что отправлялось после 2026-11-06~~ — не нужно: важно, чтобы работало с текущего момента.
 
 ### Этап 1. База в облако (Neon Postgres + pgvector)
-- [ ] Создать проект в Neon (регион EU), включить `vector` и прописать `DATABASE_URL` в `.env`.
+- [x] Создать проект в Neon (AWS eu-central-1), `DATABASE_URL` в `.env`; `vector` и `pg_trgm` включает миграция.
 - [x] Добавить `asyncpg` и `pgvector` (плюс `alembic`, `openai`, `beautifulsoup4`) в `requirements.txt`, обновить `.env.example`.
 - [x] Подключить Alembic и сделать начальную миграцию `alembic/versions/0001_initial_schema.py` по моделям.
 - [x] Новые поля в `Item`: `deleted_at`, `archived_at`, `item_type` (фиксированный тип), `title`, `summary`, `tags_text`, `search_tsv tsvector` (generated: title + summary + теги + url + текст сообщения, GIN-индекс), `embedding vector(1024)` (nullable, заполняется на этапе 4b).
 - [x] Расширения в миграции: `pg_trgm` (триграммы, GIN-индекс на title/url) и `vector` (HNSW-индекс на `embedding`).
 - [x] Новая таблица `events`: `id`, `item_id`, `action` (added / updated / archived / unarchived / deleted / restored / purged), `source` (bot / web / sync / agent), `payload` JSON, `created_at`. Журнал только дописывается, записи из него не удаляются.
 - [x] Скрипт переноса SQLite → Postgres (`scripts/migrate_sqlite_to_postgres.py`) для всех таблиц с созданием события `added` с исходной датой.
-- [ ] Применить `alembic upgrade head`, запустить `scripts/migrate_sqlite_to_postgres.py` и проверить: количество записей совпадает (213), presigned URL на медиа открываются.
+- [x] Применить `alembic upgrade head`, запустить `scripts/migrate_sqlite_to_postgres.py` и проверить: 213/213 записей, все 213 файлов есть в R2 (9 старых Instagram-файлов от 2026-09-06 лежали только локально — догружены).
 
 ### Этап 2. Ловушка на Cloudflare Worker
 - [x] Worker (`worker/src/index.ts`) с маршрутом `POST /tg/<secret>` для webhook и проверкой заголовка `X-Telegram-Bot-Api-Secret-Token`.
