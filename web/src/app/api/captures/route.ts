@@ -29,7 +29,7 @@ const ITEM_COLUMNS = `
   i.capture_id, i.needs_review, i.archived_at, i.deleted_at, i.created_at
 `;
 
-/** "Новое": captures with their items, plus older items saved before captures existed. */
+/** "New": captures with their items, plus older items saved before captures existed. */
 export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get("limit") ?? "30"), 1), 60);
   try {

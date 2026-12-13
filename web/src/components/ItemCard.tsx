@@ -45,7 +45,7 @@ export function ItemCard({ item, showMeta }: { item: Item; showMeta?: boolean })
   const isMediaFile = item.kind === "video" || item.kind === "image";
   const preview = item.thumb_url || (item.kind === "image" ? item.media_url : null);
   const withTitle = showMeta || item.item_type !== "media";
-  const title = item.title || host || "Без названия";
+  const title = item.title || host || "Untitled";
 
   if (!preview && !isMediaFile) {
     const isPrompt = item.item_type === "prompt";
@@ -53,6 +53,7 @@ export function ItemCard({ item, showMeta }: { item: Item; showMeta?: boolean })
       <button
         type="button"
         onClick={() => openItem(item)}
+        data-tile={item.id}
         className="relative w-full text-left rounded-ds-sm bg-panel shadow-[inset_0_0_0_1px_var(--line)] p-4 space-y-2 hover:bg-fill transition-colors duration-150"
       >
         {item.needs_review && (
@@ -79,6 +80,7 @@ export function ItemCard({ item, showMeta }: { item: Item; showMeta?: boolean })
   return (
     <button type="button" onClick={() => openItem(item)} className="group block w-full text-left">
       <div
+        data-tile={item.id}
         className="relative w-full overflow-hidden rounded-ds-xs bg-fill"
         style={isMediaFile ? { aspectRatio: String(clampRatio(item.ratio)) } : undefined}
       >

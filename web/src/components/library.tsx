@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname } from "next/navigation";
 import type { EnrichedItemDTO } from "@/lib/search";
 import { BottomNav, Toast } from "@/components/ui";
-import { ItemSheet } from "@/components/ItemSheet";
+import { ItemView } from "@/components/ItemView";
 
 export type Item = EnrichedItemDTO;
 
@@ -92,8 +92,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const emit = useCallback((e: LibraryEvent) => {
     listeners.current.forEach((fn) => fn(e));
     if (e.type === "updated") setSelected((s) => (s && s.id === e.item.id ? { ...s, ...e.item } : s));
-    if (e.type === "removed") setSelected((s) => (s && s.id === e.id ? null : s));
-  }, []);
+    if (e.type === "removed" && openId.current === e.id) closeItem();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toast = useCallback((t: ToastState) => {
     clearTimeout(toastTimer.current);
@@ -101,15 +101,29 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     toastTimer.current = setTimeout(() => setToastState(null), t.ms ?? 3000);
   }, []);
 
-  const close = useCallback(() => setSelected(null), []);
+  // An open item is a history entry, so Back (and the iOS edge swipe) closes it.
+  const openId = useRef<string | null>(null);
+  const openItem = useCallback((item: Item) => {
+    if (!openId.current) window.history.pushState({ ...window.history.state, svItem: item.id }, "");
+    openId.current = item.id;
+    setSelected(item);
+  }, []);
+  const closeItem = useCallback(() => {
+    if (window.history.state?.svItem) window.history.back();
+    else window.dispatchEvent(new PopStateEvent("popstate"));
+  }, []);
+  const unmount = useCallback(() => {
+    openId.current = null;
+    setSelected(null);
+  }, []);
 
   const showNav = pathname !== "/login";
 
   return (
-    <Ctx.Provider value={{ openItem: setSelected, emit, subscribe, toast }}>
+    <Ctx.Provider value={{ openItem, emit, subscribe, toast }}>
       {children}
       {showNav && <BottomNav />}
-      <ItemSheet item={selected} onClose={close} />
+      {selected && <ItemView key={selected.id} item={selected} onRequestClose={closeItem} onClosed={unmount} />}
       {toastState && (
         <Toast
           message={toastState.message}

@@ -37,12 +37,12 @@ export default function LoginPage() {
             router.replace("/");
           } else {
             const data = await res.json().catch(() => ({}));
-            setErrorMsg(data.error || "Доступ запрещён");
+            setErrorMsg(data.error || "Access denied");
             setStatus("error");
           }
         })
         .catch(() => {
-          setErrorMsg("Ошибка сети при авторизации");
+          setErrorMsg("Network error while signing in");
           setStatus("error");
         });
       return;
@@ -61,20 +61,20 @@ export default function LoginPage() {
         } else {
           setErrorMsg(
             res.status === 403
-              ? "Telegram не подтвердил вход владельца. Попробуйте ещё раз."
-              : "Вход сейчас не работает, попробуйте позже"
+              ? "Telegram didn’t confirm the owner’s sign-in. Please try again."
+              : "Sign-in isn’t working right now. Try again later."
           );
           setStatus("error");
         }
       } catch {
-        setErrorMsg("Ошибка сети при входе");
+        setErrorMsg("Network error while signing in");
         setStatus("error");
       }
     };
 
     if (new URLSearchParams(window.location.search).get("handoff") === "expired") {
       history.replaceState(null, "", "/login");
-      setErrorMsg("Ссылка устарела. Откройте библиотеку в Telegram и снова нажмите «Открыть в Safari».");
+      setErrorMsg("This link has expired. Open the library in Telegram and tap “Open in Safari” again.");
       setStatus("error");
       return;
     }
@@ -92,7 +92,7 @@ export default function LoginPage() {
         );
         signIn(JSON.parse(json));
       } catch {
-        setErrorMsg("Telegram вернул непонятный ответ, попробуйте ещё раз");
+        setErrorMsg("Telegram sent an unexpected response. Please try again.");
         setStatus("error");
       }
       return;
@@ -109,13 +109,13 @@ export default function LoginPage() {
         </div>
         <div className="space-y-1.5">
           <h1 className="text-title text-ink">Save Library</h1>
-          <p className="text-body text-ink-muted">Личная библиотека. Вход только для владельца через Telegram.</p>
+          <p className="text-body text-ink-muted">A personal library. Only the owner can sign in, with Telegram.</p>
         </div>
 
         {status === "checking" && (
           <div className="flex items-center justify-center gap-2 py-3 text-label text-ink-secondary">
             <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />
-            <span>Проверяю вход</span>
+            <span>Checking sign-in</span>
           </div>
         )}
 
@@ -125,7 +125,7 @@ export default function LoginPage() {
 
         {status !== "checking" && (
           <Button variant="primary" size="lg" block href="/api/auth/telegram-start" icon={Send}>
-            Войти через Telegram
+            Sign in with Telegram
           </Button>
         )}
       </div>

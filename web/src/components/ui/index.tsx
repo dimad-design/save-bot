@@ -192,7 +192,7 @@ export function ChipRow({ children, wrap }: { children: ReactNode; wrap?: boolea
 export function SearchField({
   value,
   onChange,
-  placeholder = "Попробуйте «анимация загрузки»",
+  placeholder = "Try “loading animation”",
   autoFocus,
 }: {
   value: string;
@@ -209,14 +209,14 @@ export function SearchField({
         autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        aria-label="Поиск"
+        aria-label="Search"
         className="flex-1 min-w-0 bg-transparent text-body text-ink placeholder:text-ink-muted outline-none [&::-webkit-search-cancel-button]:hidden"
         style={{ outline: "none" }}
       />
       {value && (
         <button
           type="button"
-          aria-label="Очистить"
+          aria-label="Clear"
           onClick={() => onChange("")}
           className="grid place-items-center h-6 w-6 rounded-pill bg-fill-strong text-ink-secondary"
         >
@@ -234,7 +234,7 @@ export function SearchLink() {
       className="flex-1 min-w-0 flex items-center gap-2 h-control-md px-3.5 rounded-pill bg-fill text-ink-muted hover:bg-fill-strong transition-colors duration-150"
     >
       <Search size={18} {...ICON} className="shrink-0" />
-      <span className="truncate text-body">Попробуйте «анимация загрузки»</span>
+      <span className="truncate text-body">Try “loading animation”</span>
     </Link>
   );
 }
@@ -274,37 +274,51 @@ export function SectionLabel({ children, action }: { children: ReactNode; action
 /* ---------- BottomNav ---------- */
 
 const NAV = [
-  { href: "/", label: "Главная", icon: Home },
-  { href: "/search", label: "Поиск", icon: Search },
-  { href: "/new", label: "Новое", icon: Inbox },
+  { href: "/", label: "Home", icon: Home },
+  { href: "/new", label: "New", icon: Inbox },
 ];
 
+/** Glass capsule with the sections, and search as its own round button. */
 export function BottomNav() {
   const pathname = usePathname();
+  if (pathname.startsWith("/search")) return null;
   return (
-    <nav
-      aria-label="Разделы"
-      className="fixed left-1/2 -translate-x-1/2 bottom-[calc(16px+env(safe-area-inset-bottom))] z-30 inline-flex gap-1 p-1.5 rounded-pill bg-glass backdrop-blur-glass shadow-float"
-    >
-      {NAV.map(({ href, label, icon: Icon }) => {
-        const active = href === "/" ? pathname === "/" || pathname.startsWith("/shelf") : pathname.startsWith(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-label={label}
-            title={label}
-            aria-current={active ? "page" : undefined}
-            className={cx(
-              "grid place-items-center h-11 w-11 rounded-pill transition-colors duration-150",
-              active ? "bg-fill text-ink" : "text-ink-muted hover:text-ink"
-            )}
-          >
-            <Icon size={22} {...ICON} />
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="fixed inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-30 flex justify-center gap-2 pointer-events-none">
+      <nav
+        aria-label="Sections"
+        className="pointer-events-auto inline-flex gap-1 p-1.5 rounded-pill bg-glass backdrop-blur-glass shadow-float"
+      >
+        {NAV.map(({ href, label, icon: Icon }) => {
+          const active = href === "/" ? pathname === "/" || pathname.startsWith("/shelf") : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-label={label}
+              title={label}
+              aria-current={active ? "page" : undefined}
+              className={cx(
+                "grid place-items-center h-11 w-11 rounded-pill transition-colors duration-150",
+                active ? "bg-fill text-ink" : "text-ink-muted hover:text-ink"
+              )}
+            >
+              <Icon size={22} {...ICON} />
+            </Link>
+          );
+        })}
+      </nav>
+      <Link
+        href="/search"
+        aria-label="Search"
+        title="Search"
+        className={cx(
+          "pointer-events-auto grid place-items-center h-14 w-14 rounded-pill bg-glass backdrop-blur-glass shadow-float text-ink",
+          press
+        )}
+      >
+        <Search size={22} {...ICON} />
+      </Link>
+    </div>
   );
 }
 
@@ -432,7 +446,7 @@ export function Toast({
       )}
       <button
         type="button"
-        aria-label="Закрыть"
+        aria-label="Close"
         onClick={onClose}
         className="grid place-items-center h-9 w-9 rounded-pill opacity-70 shrink-0"
       >

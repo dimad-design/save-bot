@@ -11,8 +11,8 @@ import { fetchJson, useLiveItems, type Item } from "@/components/library";
 const PAGE = 60;
 
 const VIRTUAL: Record<string, { label: string; query: string; empty: string }> = {
-  review: { label: "Проверить", query: "review=1", empty: "Агент уверен во всех полках." },
-  archive: { label: "Архив", query: "archived=archived", empty: "Здесь появится то, что вы уберёте в архив." },
+  review: { label: "Check", query: "review=1", empty: "The agent is sure about every shelf." },
+  archive: { label: "Archive", query: "archived=archived", empty: "Things you archive show up here." },
 };
 
 export default function ShelfPage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,12 +65,12 @@ export default function ShelfPage({ params }: { params: Promise<{ id: string }> 
     <>
       <TopBar>
         <IconButton
-          label="Назад"
+          label="Back"
           icon={ArrowLeft}
           onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
         />
         <div className="flex-1" />
-        <IconButton label="Искать" icon={Search} href={shelf ? `/search?type=${id}` : "/search"} />
+        <IconButton label="Search" icon={Search} href={shelf ? `/search?type=${id}` : "/search"} />
       </TopBar>
       <Page>
         <PageHeader title={title} meta={items ? countLabel(items.length) + (hasMore ? "+" : "") : " "} />
@@ -79,7 +79,7 @@ export default function ShelfPage({ params }: { params: Promise<{ id: string }> 
           <div className="mb-5">
             <ChipRow>
               <Chip pressed={!tag} onClick={() => setTag("")}>
-                Все
+                All
               </Chip>
               {tags.map((t) => (
                 <Chip key={t.name} pressed={tag === t.name} count={t.count} onClick={() => setTag(tag === t.name ? "" : t.name)}>
@@ -95,8 +95,8 @@ export default function ShelfPage({ params }: { params: Promise<{ id: string }> 
         ) : items.length === 0 ? (
           <EmptyState
             icon={id === "archive" ? Archive : id === "review" ? CheckCheck : shelf?.icon ?? Archive}
-            title={tag ? "Ничего с этой темой" : "Пусто"}
-            text={tag ? "Снимите фильтр, чтобы увидеть всю полку." : virtual?.empty ?? "Перешлите ссылку боту — она появится здесь."}
+            title={tag ? "Nothing with this topic" : "Empty"}
+            text={tag ? "Clear the filter to see the whole shelf." : virtual?.empty ?? "Forward a link to the bot and it will show up here."}
           />
         ) : (
           <>
@@ -116,7 +116,7 @@ export default function ShelfPage({ params }: { params: Promise<{ id: string }> 
                     setLoadingMore(false);
                   }}
                 >
-                  {loadingMore ? "Загружаю" : "Показать ещё"}
+                  {loadingMore ? "Loading" : "Show more"}
                 </Button>
               </div>
             )}

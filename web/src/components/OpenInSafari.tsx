@@ -31,7 +31,7 @@ export function OpenInSafari() {
       if (!res.ok) throw new Error();
       setUrl(((await res.json()) as { url: string }).url);
     } catch {
-      toast({ message: "Не получилось сделать ссылку, попробуйте ещё раз" });
+      toast({ message: "Couldn’t make a link. Please try again." });
     } finally {
       setBusy(false);
     }
@@ -48,8 +48,8 @@ export function OpenInSafari() {
     url &&
     navigator.clipboard
       .writeText(url)
-      .then(() => toast({ message: "Ссылка скопирована, вставьте её в Safari" }))
-      .catch(() => toast({ message: "Не получилось скопировать" }));
+      .then(() => toast({ message: "Link copied — paste it into Safari" }))
+      .catch(() => toast({ message: "Couldn’t copy" }));
 
   return (
     <>
@@ -60,33 +60,33 @@ export function OpenInSafari() {
         className="mt-4 w-full flex items-center gap-3 h-14 px-4 rounded-ds-lg bg-fill hover:bg-fill-strong transition-colors duration-150 text-left"
       >
         <Compass size={20} {...ICON} className="text-ink-secondary" />
-        <span className="flex-1 text-body text-ink">Открыть в Safari</span>
+        <span className="flex-1 text-body text-ink">Open in Safari</span>
         <ChevronRight size={20} {...ICON} className="text-ink-muted" />
       </button>
 
       <Sheet
         open={url !== null}
         onClose={() => setUrl(null)}
-        label="Открыть в Safari"
+        label="Open in Safari"
         footer={
           <div className="space-y-2">
             <Button variant="primary" size="lg" block icon={ExternalLink} onClick={open}>
-              Открыть в Safari
+              Open in Safari
             </Button>
             <Button size="lg" block icon={Copy} onClick={copy}>
-              Скопировать ссылку
+              Copy link
             </Button>
           </div>
         }
       >
         <div className="space-y-3 pb-2">
-          <h2 className="text-headline text-ink">Библиотека на экране «Домой»</h2>
+          <h2 className="text-headline text-ink">Library on your Home Screen</h2>
           <p className="text-body text-ink-secondary">
-            Ссылка откроет библиотеку в Safari сразу со входом. Там нажмите «Поделиться» → «На экран „Домой“».
+            The link opens the library in Safari, already signed in. There, tap Share → Add to Home Screen.
           </p>
           <p className="text-caption text-ink-muted">
-            Ссылка действует 5 минут. Если откроется браузер внутри Telegram, нажмите в нём значок Safari
-            или скопируйте ссылку и вставьте в Safari.
+            The link works for 5 minutes. If it opens in Telegram’s own browser, tap the Safari icon there,
+            or copy the link and paste it into Safari.
           </p>
         </div>
       </Sheet>

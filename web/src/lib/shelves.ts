@@ -17,13 +17,13 @@ export interface ShelfDef {
 }
 
 export const SHELVES: ShelfDef[] = [
-  { id: "media", label: "Медиа", forms: ["медиа", "медиа", "медиа"], icon: ImageIcon },
-  { id: "repo", label: "Репо", forms: ["репо", "репо", "репо"], icon: FolderGit2 },
-  { id: "skill", label: "Скиллы", forms: ["скилл", "скилла", "скиллов"], icon: Blocks },
-  { id: "prompt", label: "Промпты", forms: ["промпт", "промпта", "промптов"], icon: MessageSquareText },
-  { id: "component", label: "Компоненты", forms: ["компонент", "компонента", "компонентов"], icon: Box },
-  { id: "resource", label: "Ресурсы", forms: ["ресурс", "ресурса", "ресурсов"], icon: Link2 },
-  { id: "read", label: "Читать", forms: ["статья", "статьи", "статей"], icon: BookOpen },
+  { id: "media", label: "Media", forms: ["media item", "media items", "media items"], icon: ImageIcon },
+  { id: "repo", label: "Repos", forms: ["repo", "repos", "repos"], icon: FolderGit2 },
+  { id: "skill", label: "Skills", forms: ["skill", "skills", "skills"], icon: Blocks },
+  { id: "prompt", label: "Prompts", forms: ["prompt", "prompts", "prompts"], icon: MessageSquareText },
+  { id: "component", label: "Components", forms: ["component", "components", "components"], icon: Box },
+  { id: "resource", label: "Resources", forms: ["resource", "resources", "resources"], icon: Link2 },
+  { id: "read", label: "Read", forms: ["article", "articles", "articles"], icon: BookOpen },
 ];
 
 export const SHELF_BY_ID: Record<string, ShelfDef> = Object.fromEntries(
@@ -31,15 +31,11 @@ export const SHELF_BY_ID: Record<string, ShelfDef> = Object.fromEntries(
 );
 
 export function plural(n: number, forms: [string, string, string]): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return forms[0];
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
-  return forms[2];
+  return n === 1 ? forms[0] : forms[1];
 }
 
 export function countLabel(n: number): string {
-  return `${n} ${plural(n, ["элемент", "элемента", "элементов"])}`;
+  return `${n} ${plural(n, ["item", "items", "items"])}`;
 }
 
 export function formatCounts(counts: Record<string, number>): string {
@@ -62,12 +58,12 @@ export function relativeDate(iso: string): string {
   const now = new Date();
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((startOf(now) - startOf(d)) / 86400000);
-  if (days === 0) return "Сегодня";
-  if (days === 1) return "Вчера";
-  if (days < 7) return `${days} ${plural(days, ["день", "дня", "дней"])} назад`;
-  return d.toLocaleDateString("ru-RU", {
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return d.toLocaleDateString("en-US", {
     day: "numeric",
-    month: "long",
+    month: "short",
     ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
   });
 }

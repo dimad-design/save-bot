@@ -53,7 +53,7 @@ function SingleRow({ item }: { item: Item }) {
       <Thumb item={item} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="text-[15px] leading-5 font-medium text-ink truncate">
-          {item.title || hostOf(item.source_url) || "Без названия"}
+          {item.title || hostOf(item.source_url) || "Untitled"}
         </p>
         <p className="text-caption text-ink-muted truncate">
           {[shelf?.label, item.author || hostOf(item.source_url) || item.source_platform].filter(Boolean).join(" · ")}
@@ -72,7 +72,7 @@ function CaptureBlock({ entry }: { entry: Entry }) {
   return (
     <div className="rounded-ds-lg bg-fill p-4 space-y-3">
       <div className="space-y-0.5">
-        <p className="text-[15px] leading-5 font-semibold text-ink">Разложил: {formatCounts(counts)}</p>
+        <p className="text-[15px] leading-5 font-semibold text-ink">Shelved: {formatCounts(counts)}</p>
         {(source || firstLine) && (
           <p className="text-caption text-ink-muted line-clamp-2">
             {source ? `${source}${firstLine ? " · " : ""}` : ""}
@@ -125,7 +125,7 @@ export default function NewPage() {
   return (
     <>
       <TopBar>
-        <h1 className="text-headline text-ink">Новое</h1>
+        <h1 className="text-headline text-ink">New</h1>
       </TopBar>
       <Page>
         <div className="max-w-2xl">
@@ -142,7 +142,7 @@ export default function NewPage() {
               ))}
             </div>
           ) : entries.length === 0 ? (
-            <EmptyState icon={Inbox} title="Пока ничего" text="Перешлите боту ссылку, пост или подборку — здесь появится, что он разложил." />
+            <EmptyState icon={Inbox} title="Nothing yet" text="Forward a link, a post or an album to the bot — what it shelves shows up here." />
           ) : (
             groups.map((g) => (
               <section key={g.day}>

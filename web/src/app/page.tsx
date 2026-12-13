@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { OpenInSafari } from "@/components/OpenInSafari";
-import { useCallback, useEffect, useState } from "react";
-import { Archive, ChevronRight, Send } from "lucide-react";
-import { SHELVES, countLabel, plural, type ShelfDef } from "@/lib/shelves";
-import { Dot, EmptyState, ICON, IconButton, Page, SearchLink, SectionLabel, Skeleton, TopBar } from "@/components/ui";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Archive, ChevronRight, Send, X } from "lucide-react";
+import { SHELVES, countLabel } from "@/lib/shelves";
+import { cx, Dot, EmptyState, ICON, IconButton, Skeleton } from "@/components/ui";
 import { GridSkeleton, ItemCard, MasonryGrid } from "@/components/ItemCard";
+import { OpenInSafari } from "@/components/OpenInSafari";
 import { fetchJson, useLiveItems, type Item } from "@/components/library";
+
+const PAGE = 40;
+const TAB_KEY = "savelib.homeTab";
 
 interface ShelvesResponse {
   shelves: Record<string, { count: number; covers: string[] }>;
@@ -15,129 +18,353 @@ interface ShelvesResponse {
   archived: number;
 }
 
-function ShelfCard({ shelf, count, covers }: { shelf: ShelfDef; count: number; covers: string[] }) {
-  const Icon = shelf.icon;
-  const mosaic = covers.length >= 3;
+interface Topic {
+  name: string;
+  count: number;
+  covers: string[];
+}
+
+interface Tab {
+  id: string;
+  label: string;
+}
+
+/* ---------- topic collection card ---------- */
+
+function TopicCard({ topic, selected, onClick }: { topic: Topic; selected: boolean; onClick: () => void }) {
+  const [a, b, c] = topic.covers;
+  const cell = (src?: string) =>
+    src ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src} alt="" loading="lazy" className="block w-full h-full object-cover" />
+    ) : (
+      <div className="w-full h-full bg-fill-strong" />
+    );
   return (
-    <Link href={`/shelf/${shelf.id}`} className="group flex flex-col gap-2">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className="group w-[168px] shrink-0 snap-start text-left"
+    >
       <div
-        className={
-          "aspect-square rounded-ds-xl overflow-hidden bg-fill shadow-card grid gap-[2px] transition-transform duration-150 ease-ds group-hover:scale-[.985] " +
-          (mosaic ? "grid-cols-[2fr_1fr] grid-rows-2" : "")
-        }
-      >
-        {covers.length === 0 ? (
-          <div className="grid place-items-center text-ink-muted">
-            <Icon size={28} {...ICON} />
-          </div>
-        ) : (
-          (mosaic ? covers.slice(0, 3) : covers.slice(0, 1)).map((src, i) => (
-            <div key={i} className={"min-w-0 min-h-0 bg-fill-strong " + (mosaic && i === 0 ? "row-span-2" : "")}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" loading="lazy" className="w-full h-full object-cover block" />
-            </div>
-          ))
+        className={cx(
+          "h-[120px] grid grid-cols-[2fr_1fr] grid-rows-2 gap-[2px] overflow-hidden rounded-ds-md bg-fill transition duration-150 ease-ds group-active:scale-[.98]",
+          selected && "ring-2 ring-ink ring-offset-2 ring-offset-bg"
         )}
+      >
+        <div className="row-span-2 min-w-0 min-h-0">{cell(a)}</div>
+        <div className="min-w-0 min-h-0">{cell(b ?? a)}</div>
+        <div className="min-w-0 min-h-0">{cell(c ?? b ?? a)}</div>
       </div>
-      <div>
-        <p className="text-[15px] leading-5 font-semibold text-ink truncate">{shelf.label}</p>
-        <p className="text-caption text-ink-muted">{count ? countLabel(count) : "Пусто"}</p>
-      </div>
-    </Link>
+      <p className="mt-2 text-[15px] leading-5 font-semibold text-ink truncate">#{topic.name}</p>
+      <p className="text-caption text-ink-muted">{countLabel(topic.count)}</p>
+    </button>
   );
 }
 
-export default function HomePage() {
-  const [shelves, setShelves] = useState<ShelvesResponse | null>(null);
-  const [recent, setRecent] = useState<Item[] | null>(null);
+function TopicRow({
+  type,
+  selected,
+  onSelect,
+}: {
+  type: string;
+  selected: string;
+  onSelect: (name: string) => void;
+}) {
+  const [topics, setTopics] = useState<Topic[] | null>(null);
+  useEffect(() => {
+    fetchJson<{ topics: Topic[] }>(`/api/topics?type=${type}`)
+      .then((d) => setTopics(d.topics))
+      .catch(() => setTopics([]));
+  }, [type]);
+
+  if (topics && topics.length === 0) return null;
+  return (
+    <div className="flex gap-3 overflow-x-auto overscroll-x-contain no-scrollbar snap-x -mx-4 px-4 md:-mx-8 md:px-8 scroll-px-4 pb-5">
+      {topics
+        ? topics.map((t) => (
+            <TopicCard
+              key={t.name}
+              topic={t}
+              selected={selected === t.name}
+              onClick={() => onSelect(selected === t.name ? "" : t.name)}
+            />
+          ))
+        : [0, 1, 2].map((i) => (
+            <div key={i} className="w-[168px] shrink-0 space-y-2">
+              <Skeleton className="h-[120px] rounded-ds-md" />
+              <Skeleton className="h-4 w-24 rounded-pill" />
+            </div>
+          ))}
+    </div>
+  );
+}
+
+/* ---------- one feed (a pane of the pager) ---------- */
+
+function Feed({
+  type,
+  awake,
+  review,
+  onScrollY,
+}: {
+  type: string;
+  awake: boolean;
+  review: number;
+  onScrollY: (y: number) => void;
+}) {
+  const paneRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [tag, setTag] = useState("");
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
+  const loading = useRef(false);
 
-  const load = useCallback(() => {
-    fetchJson<ShelvesResponse>("/api/shelves")
-      .then(setShelves)
-      .catch(() => setError(true));
-    fetchJson<{ items: Item[] }>("/api/items?limit=30")
-      .then((d) => setRecent(d.items))
-      .catch(() => setError(true));
-  }, []);
-
-  useEffect(load, [load]);
-  useLiveItems(
-    useCallback((fn) => setRecent((prev) => (prev ? fn(prev) : prev)), []),
-    { keep: (it) => !it.archived_at, reload: load }
+  const load = useCallback(
+    async (offset = 0) => {
+      if (loading.current && offset) return;
+      loading.current = true;
+      const p = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+      if (type !== "all") p.set("type", type);
+      if (tag) p.set("tag", tag);
+      try {
+        const d = await fetchJson<{ items: Item[] }>(`/api/items?${p}`);
+        setItems((prev) => (offset && prev ? [...prev, ...d.items] : d.items));
+        setHasMore(d.items.length === PAGE);
+        setError(false);
+      } catch {
+        setError(true);
+      } finally {
+        loading.current = false;
+      }
+    },
+    [type, tag]
   );
 
-  const total = shelves ? Object.values(shelves.shelves).reduce((n, s) => n + s.count, 0) : 0;
-  const ordered = shelves
-    ? [...SHELVES].sort((a, b) => Number(!shelves.shelves[a.id]?.count) - Number(!shelves.shelves[b.id]?.count))
-    : SHELVES;
+  const [woke, setWoke] = useState(awake);
+  useEffect(() => {
+    if (awake) setWoke(true);
+  }, [awake]);
+
+  useEffect(() => {
+    if (!woke) return;
+    setItems(null);
+    load(0);
+  }, [woke, load]);
+
+  useLiveItems(
+    useCallback((fn) => setItems((prev) => (prev ? fn(prev) : prev)), []),
+    {
+      keep: (it) => !it.archived_at && (type === "all" || it.item_type === type) && (!tag || it.tags.includes(tag)),
+      reload: () => load(0),
+    }
+  );
+
+  // Infinite scroll inside the pane.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver(
+      (entries) => entries[0].isIntersecting && items && load(items.length),
+      { root: paneRef.current, rootMargin: "800px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, items, load]);
+
+  const chooseTag = (t: string) => {
+    setTag(t);
+    paneRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
-    <>
-      <TopBar>
-        <SearchLink />
-        <IconButton
-          label={shelves?.archived ? `Архив · ${shelves.archived}` : "Архив"}
-          icon={Archive}
-          variant="plain"
-          href="/shelf/archive"
-        />
-      </TopBar>
-      <Page>
-        <div className="pt-4 pb-2">
-          <h1 className="text-title text-ink">Библиотека</h1>
-          <p className="text-caption text-ink-muted">{shelves ? countLabel(total) : " "}</p>
-        </div>
+    <div
+      ref={paneRef}
+      onScroll={(e) => onScrollY(e.currentTarget.scrollTop)}
+      className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain"
+    >
+      <div className="max-w-page mx-auto px-4 md:px-8 pt-[calc(env(safe-area-inset-top)+64px)] pb-nav">
+        {woke && (
+          <>
+            {type === "all" && review > 0 && (
+              <Link
+                href="/shelf/review"
+                className="mb-4 flex items-center gap-3 h-12 px-4 rounded-ds-lg bg-fill hover:bg-fill-strong transition-colors duration-150"
+              >
+                <Dot />
+                <span className="flex-1 text-body text-ink">
+                  Check the shelf for {review} {review === 1 ? "item" : "items"}
+                </span>
+                <ChevronRight size={20} {...ICON} className="text-ink-muted" />
+              </Link>
+            )}
+            {type === "all" && <OpenInSafari />}
 
-        {shelves && shelves.review > 0 && (
-          <Link
-            href="/shelf/review"
-            className="mt-4 flex items-center gap-3 h-14 px-4 rounded-ds-lg bg-fill hover:bg-fill-strong transition-colors duration-150"
-          >
-            <Dot />
-            <span className="flex-1 text-body text-ink">
-              Проверить полку у {shelves.review} {plural(shelves.review, ["записи", "записей", "записей"])}
-            </span>
-            <ChevronRight size={20} {...ICON} className="text-ink-muted" />
-          </Link>
+            <TopicRow type={type} selected={tag} onSelect={chooseTag} />
+
+            {tag && (
+              <div className="flex items-center gap-2 mb-3">
+                <button
+                  type="button"
+                  onClick={() => chooseTag("")}
+                  className="inline-flex items-center gap-1.5 h-control-sm pl-3 pr-2 rounded-pill bg-primary text-primary-on text-label"
+                >
+                  #{tag}
+                  <X size={14} {...ICON} />
+                </button>
+              </div>
+            )}
+          </>
         )}
 
-        <OpenInSafari />
-
-        <SectionLabel>Полки</SectionLabel>
-        <div className="grid grid-cols-2 sm:grid-cols-3 min-[960px]:grid-cols-4 xl:grid-cols-7 gap-x-4 gap-y-5">
-          {shelves
-            ? ordered.map((s) => (
-                <ShelfCard
-                  key={s.id}
-                  shelf={s}
-                  count={shelves.shelves[s.id]?.count ?? 0}
-                  covers={shelves.shelves[s.id]?.covers ?? []}
-                />
-              ))
-            : SHELVES.map((s) => (
-                <div key={s.id} className="space-y-2">
-                  <Skeleton className="aspect-square rounded-ds-xl" />
-                  <Skeleton className="h-4 w-20 rounded-pill" />
-                </div>
-              ))}
-        </div>
-
-        <SectionLabel>Недавнее</SectionLabel>
-        {error && !recent ? (
-          <EmptyState icon={Send} title="Не удалось загрузить" text="Проверьте соединение и обновите страницу." />
-        ) : !recent ? (
+        {error && !items ? (
+          <EmptyState icon={Send} title="Couldn’t load" text="Check your connection and try again." />
+        ) : !items ? (
           <GridSkeleton />
-        ) : recent.length === 0 ? (
-          <EmptyState icon={Send} title="Пока пусто" text="Перешлите ссылку или пост боту — он разложит его по полкам." />
+        ) : items.length === 0 ? (
+          <EmptyState icon={Send} title="Nothing here yet" text="Forward a link or a post to the bot and it will shelve it." />
         ) : (
           <MasonryGrid>
-            {recent.map((it) => (
+            {items.map((it) => (
               <ItemCard key={it.id} item={it} />
             ))}
           </MasonryGrid>
         )}
-      </Page>
+        <div ref={sentinelRef} className="h-px" />
+      </div>
+    </div>
+  );
+}
+
+/* ---------- page ---------- */
+
+export default function HomePage() {
+  const [shelves, setShelves] = useState<ShelvesResponse | null>(null);
+  const [active, setActive] = useState(0);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const lastY = useRef<Record<number, number>>({});
+  const restored = useRef(false);
+
+  const loadShelves = useCallback(() => {
+    fetchJson<ShelvesResponse>("/api/shelves")
+      .then(setShelves)
+      .catch(() => {});
+  }, []);
+  useEffect(loadShelves, [loadShelves]);
+  useLiveItems(useCallback(() => {}, []), { reload: loadShelves });
+
+  const tabs: Tab[] = [
+    { id: "all", label: "All" },
+    ...(shelves ? SHELVES.filter((s) => shelves.shelves[s.id]?.count) : []).map((s) => ({ id: s.id, label: s.label })),
+  ];
+
+  // Back on Home: the tab you were on.
+  useLayoutEffect(() => {
+    if (!shelves || restored.current) return;
+    restored.current = true;
+    const saved = sessionStorage.getItem(TAB_KEY);
+    const i = saved ? tabs.findIndex((t) => t.id === saved) : -1;
+    if (i > 0 && pagerRef.current) {
+      pagerRef.current.scrollLeft = i * pagerRef.current.clientWidth;
+      setActive(i);
+    }
+  }, [shelves]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!restored.current) return;
+    sessionStorage.setItem(TAB_KEY, tabs[active]?.id ?? "all");
+    const tab = tabsRef.current?.children[active] as HTMLElement | undefined;
+    tab?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    setHeaderHidden(false);
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const goTo = (i: number) => {
+    const pager = pagerRef.current;
+    if (!pager) return;
+    if (i === active) {
+      // Tap on the current tab: back to the top.
+      (pager.children[i] as HTMLElement | undefined)?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    pager.scrollTo({ left: i * pager.clientWidth, behavior: "smooth" });
+  };
+
+  const onPagerScroll = () => {
+    const pager = pagerRef.current;
+    if (!pager) return;
+    const i = Math.round(pager.scrollLeft / pager.clientWidth);
+    if (i !== active) setActive(i);
+  };
+
+  // Header hides while scrolling down and comes back on scroll up.
+  const onScrollY = (i: number) => (y: number) => {
+    const prev = lastY.current[i] ?? 0;
+    lastY.current[i] = y;
+    if (i !== active) return;
+    if (y < 40) setHeaderHidden(false);
+    else if (y > prev + 6) setHeaderHidden(true);
+    else if (y < prev - 6) setHeaderHidden(false);
+  };
+
+  return (
+    <>
+      <header
+        className={cx(
+          "fixed inset-x-0 top-0 z-20 bg-glass backdrop-blur-glass pt-[env(safe-area-inset-top)] transition-transform duration-300 ease-ds",
+          headerHidden && "-translate-y-full"
+        )}
+      >
+        <div className="max-w-page mx-auto h-14 pl-4 pr-2 md:pl-8 md:pr-6 flex items-center gap-2">
+          <div
+            ref={tabsRef}
+            role="tablist"
+            aria-label="Shelves"
+            className="flex-1 min-w-0 flex gap-5 overflow-x-auto no-scrollbar -ml-4 pl-4 md:-ml-8 md:pl-8"
+          >
+            {tabs.map((t, i) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={i === active}
+                onClick={() => goTo(i)}
+                className={cx(
+                  "shrink-0 h-10 text-[17px] leading-none font-semibold whitespace-nowrap transition-colors duration-200",
+                  i === active ? "text-ink" : "text-ink-muted hover:text-ink-secondary"
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <IconButton
+            label={shelves?.archived ? `Archive · ${shelves.archived}` : "Archive"}
+            icon={Archive}
+            variant="plain"
+            href="/shelf/archive"
+          />
+        </div>
+      </header>
+
+      <div
+        ref={pagerRef}
+        onScroll={onPagerScroll}
+        className="fixed inset-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar overscroll-x-contain"
+      >
+        {tabs.map((t, i) => (
+          <Feed
+            key={t.id}
+            type={t.id}
+            awake={Math.abs(i - active) <= 1}
+            review={shelves?.review ?? 0}
+            onScrollY={onScrollY(i)}
+          />
+        ))}
+      </div>
     </>
   );
 }
