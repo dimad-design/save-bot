@@ -53,9 +53,9 @@ pip install -r requirements.txt
 ```
 
 ### 2. Настройка окружения
-Файл `.env` уже сконфигурирован с вашим токеном:
+Скопируйте `.env.example` в `.env` и укажите токен бота:
 ```env
-BOT_TOKEN=8636373560:AAFoqwhawcgNGYK3X8dzistmYersQ3BL1b0
+BOT_TOKEN=your_bot_token_here
 STORAGE_BACKEND=local
 DATABASE_URL=sqlite+aiosqlite:///./data/library.db
 SEND_MEDIA_TO_CHAT=true
