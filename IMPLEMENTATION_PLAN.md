@@ -75,7 +75,7 @@ Cloudflare Workers AI (bge-m3) ◄── Mac (записи) и Vercel/MCP (за�
 - [x] `GET /pending` и `POST /ack` по Bearer-токену (`SYNC_AUTH_TOKEN`) для Mac.
 - [x] Медиа в Worker **не скачивать**: `file_id` остаётся валидным, Mac получит файл через `getFile` (лимит Bot API — 20 МБ).
 - [x] Опциональный мгновенный ответ Worker (`INSTANT_REPLY=true` + `BOT_TOKEN`).
-- [ ] Задеплоить Worker в Cloudflare (`wrangler d1 create`, миграция D1, секреты, `npm run deploy`) и выполнить `setWebhook` (`scripts/set_webhook.py`).
+- [x] Задеплоить Worker в Cloudflare и выполнить `setWebhook`: `https://save-bot-trap.savebot-cd163d.workers.dev`, D1 `save-bot-updates` (weur). Проверено: сообщение из Telegram попадает в очередь.
 
 ### Этап 3. Режим синхронизации на Mac
 - [x] Новый `APP_MODE=sync` (`app/sync/runner.py`, `app/main.py`): забрать `/pending`, для каждого апдейта вызвать `await dp.feed_update(bot, Update.model_validate(json))`, затем `ack`.

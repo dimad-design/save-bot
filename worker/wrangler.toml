@@ -9,7 +9,7 @@ compatibility_date = "2024-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "save-bot-updates"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "bacff61f-3641-4a8b-8986-aa6b8ab7d227"
 
 [vars]
 # Set to "true" to send an instant confirmation message when Mac is offline
