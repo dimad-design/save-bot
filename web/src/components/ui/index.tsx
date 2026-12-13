@@ -283,7 +283,7 @@ export function BottomNav() {
   const pathname = usePathname();
   if (pathname.startsWith("/search")) return null;
   return (
-    <div className="fixed inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-30 flex justify-center gap-2 pointer-events-none">
+    <div className="fixed inset-x-0 bottom-nav z-30 flex justify-center gap-2 pointer-events-none">
       <nav
         aria-label="Sections"
         className="pointer-events-auto inline-flex gap-1 p-1.5 rounded-pill bg-glass backdrop-blur-glass shadow-float"
@@ -352,7 +352,7 @@ export function Sheet({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-40 bg-scrim flex items-end sm:items-center justify-center sm:p-6 animate-fade"
+      className="app-screen z-40 bg-scrim flex items-end sm:items-center justify-center sm:p-6 animate-fade"
       onClick={onClose}
     >
       <div
@@ -432,7 +432,7 @@ export function Toast({
   return (
     <div
       role="status"
-      className="fixed left-1/2 -translate-x-1/2 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 inline-flex items-center gap-3 min-h-12 max-w-[min(440px,calc(100vw-24px))] py-1.5 pr-1.5 pl-4 rounded-pill bg-primary text-primary-on shadow-pop text-label animate-rise"
+      className="fixed left-1/2 -translate-x-1/2 bottom-toast z-50 inline-flex items-center gap-3 min-h-12 max-w-[min(440px,calc(100vw-24px))] py-1.5 pr-1.5 pl-4 rounded-pill bg-primary text-primary-on shadow-pop text-label animate-rise"
     >
       <span className="flex-1 min-w-0 truncate font-normal">{message}</span>
       {actionLabel && onAction && (

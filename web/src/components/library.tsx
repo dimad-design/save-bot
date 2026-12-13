@@ -119,8 +119,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const showNav = pathname !== "/login";
 
+  // Every screen scrolls inside one full-screen layer, never the document:
+  // iOS home-screen apps place fixed bars differently once the page scrolls.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <Ctx.Provider value={{ openItem, emit, subscribe, toast }}>
+      <div ref={scrollRef} className="app-screen overflow-y-auto overscroll-y-contain">
       {children}
       {showNav && <BottomNav />}
       {selected && <ItemView key={selected.id} item={selected} onRequestClose={closeItem} onClosed={unmount} />}
@@ -139,6 +147,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           onClose={() => setToastState(null)}
         />
       )}
+      </div>
     </Ctx.Provider>
   );
 }

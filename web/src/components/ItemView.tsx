@@ -313,7 +313,7 @@ export function ItemView({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[35] bg-bg overflow-y-auto overscroll-contain"
+      className="app-screen z-[35] bg-bg overflow-y-auto overscroll-contain"
     >
       {/* top bar */}
       <div
@@ -356,7 +356,7 @@ export function ItemView({
       )}
 
       {/* details */}
-      <div ref={restRef} className="mx-auto max-w-[680px] px-4 pt-5 pb-[calc(112px+env(safe-area-inset-bottom))]">
+      <div ref={restRef} className="mx-auto max-w-[680px] px-4 pt-5 pb-nav">
         <h2 className="text-headline text-ink">{title}</h2>
         <p className="mt-1 text-caption text-ink-muted">
           {[shelf?.label, current.author || host || current.source_platform, relativeDate(current.created_at)]
@@ -432,7 +432,7 @@ export function ItemView({
       {/* bottom bar */}
       <div
         data-chrome
-        className="fixed inset-x-0 bottom-0 z-10 flex items-center justify-center gap-3 px-4 pt-6 pb-[calc(16px+env(safe-area-inset-bottom))] bg-gradient-to-t from-bg via-bg/80 to-transparent"
+        className="fixed inset-x-0 bottom-edge z-10 flex items-center justify-center gap-3 px-4 pt-6 pb-edge bg-gradient-to-t from-bg via-bg/80 to-transparent"
       >
         {current.source_url && <IconButton label="Share" icon={Share} variant="glass" onClick={share} />}
         {current.source_url ? (

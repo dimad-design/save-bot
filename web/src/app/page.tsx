@@ -185,7 +185,7 @@ function Feed({
       onScroll={(e) => onScrollY(e.currentTarget.scrollTop)}
       className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain"
     >
-      <div className="max-w-page mx-auto px-4 md:px-8 pt-[calc(env(safe-area-inset-top)+64px)] pb-nav">
+      <div className="max-w-page mx-auto px-4 md:px-8 pt-[calc(env(safe-area-inset-top)+72px)] pb-nav">
         {woke && (
           <>
             {type === "all" && review > 0 && (
@@ -314,7 +314,7 @@ export default function HomePage() {
     <>
       <header
         className={cx(
-          "fixed inset-x-0 top-0 z-20 bg-glass backdrop-blur-glass pt-[env(safe-area-inset-top)] transition-transform duration-300 ease-ds",
+          "fixed inset-x-0 top-0 z-20 bg-glass backdrop-blur-glass pt-[calc(env(safe-area-inset-top)+6px)] transition-transform duration-300 ease-ds",
           headerHidden && "-translate-y-full"
         )}
       >
@@ -353,7 +353,7 @@ export default function HomePage() {
       <div
         ref={pagerRef}
         onScroll={onPagerScroll}
-        className="fixed inset-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar overscroll-x-contain"
+        className="app-screen flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar overscroll-x-contain"
       >
         {tabs.map((t, i) => (
           <Feed

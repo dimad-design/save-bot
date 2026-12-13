@@ -31,7 +31,14 @@ function useKeyboardInset() {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const update = () => setInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    // Measured against the tallest viewport seen (keyboard closed), not
+    // innerHeight, which iOS home-screen apps report short.
+    let base = vv.height;
+    const update = () => {
+      base = Math.max(base, vv.height);
+      const k = base - vv.height - vv.offsetTop;
+      setInset(k > 40 ? k : 0);
+    };
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
@@ -200,7 +207,7 @@ function SearchScreen() {
   }, [showTopicsTab]);
 
   return (
-    <div className="fixed inset-0 bg-bg flex flex-col">
+    <div className="app-screen bg-bg flex flex-col">
       {/* top */}
       <div className="shrink-0 pt-[env(safe-area-inset-top)]">
         <div className="max-w-page mx-auto h-14 px-2 md:px-6 flex items-center gap-2">
@@ -302,7 +309,7 @@ function SearchScreen() {
 
       {/* bottom input */}
       <div
-        className="fixed inset-x-0 bottom-0 z-30 px-4 pt-6 bg-gradient-to-t from-bg via-bg/90 to-transparent transition-[padding] duration-150"
+        className="fixed inset-x-0 bottom-edge z-30 px-4 pt-6 bg-gradient-to-t from-bg via-bg/90 to-transparent transition-[padding] duration-150"
         style={{
           paddingBottom: keyboard ? 8 : undefined,
           transform: keyboard ? `translateY(-${keyboard}px)` : undefined,
@@ -315,7 +322,7 @@ function SearchScreen() {
             setDebounced(query.trim());
             inputRef.current?.blur();
           }}
-          className={cx("max-w-[680px] mx-auto flex items-center gap-2", !keyboard && "pb-[calc(16px+env(safe-area-inset-bottom))]")}
+          className={cx("max-w-[680px] mx-auto flex items-center gap-2", !keyboard && "pb-edge")}
         >
           <label className="flex-1 min-w-0 flex items-center gap-2 h-14 px-4 rounded-pill bg-glass backdrop-blur-glass shadow-float text-ink-muted">
             <Search size={20} {...ICON} className="shrink-0" />
@@ -359,7 +366,7 @@ function SearchScreen() {
       {/* recents panel */}
       <div
         className={cx(
-          "fixed inset-0 z-40 bg-scrim transition-opacity duration-200",
+          "app-screen z-40 bg-scrim transition-opacity duration-200",
           recentsOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         )}
         onClick={() => setRecentsOpen(false)}
@@ -368,7 +375,7 @@ function SearchScreen() {
         aria-label="Recent searches"
         aria-hidden={!recentsOpen}
         className={cx(
-          "fixed inset-y-0 left-0 z-50 w-[min(86vw,360px)] bg-panel shadow-pop flex flex-col pt-[env(safe-area-inset-top)] transition-transform duration-300 ease-ds",
+          "fixed top-0 bottom-edge left-0 z-50 w-[min(86vw,360px)] bg-panel shadow-pop flex flex-col pt-[env(safe-area-inset-top)] transition-transform duration-300 ease-ds",
           recentsOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

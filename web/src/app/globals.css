@@ -139,8 +139,42 @@ body {
   }
 }
 
+/*
+ * iOS 26 home-screen apps lay out fixed elements in a viewport that is short
+ * by the top safe area, leaving a dead band at the bottom. --vb is that gap
+ * (set by a script in <head>, 0 elsewhere); fixed layers extend by it.
+ */
+:root {
+  --vb: 0px;
+  --nav-bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px));
+}
+
+.app-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(0px - var(--vb));
+}
+
+.bottom-edge {
+  bottom: calc(0px - var(--vb));
+}
+
+.bottom-nav {
+  bottom: calc(var(--nav-bottom) - var(--vb));
+}
+
+.bottom-toast {
+  bottom: calc(var(--nav-bottom) + 68px - var(--vb));
+}
+
+.pb-edge {
+  padding-bottom: var(--nav-bottom);
+}
+
 .pb-nav {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--nav-bottom) + 84px);
 }
 
 .no-scrollbar::-webkit-scrollbar {

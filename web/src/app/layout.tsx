@@ -41,6 +41,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`dark ${inter.variable}`} suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var d=document.documentElement;function f(){var p=window.matchMedia("(orientation: portrait)").matches;var g=navigator.standalone&&p?screen.height-window.innerHeight:0;d.style.setProperty("--vb",(g>0&&g<120?g:0)+"px")}f();addEventListener("orientationchange",function(){setTimeout(f,400)});addEventListener("pageshow",f)})()`,
+          }}
+        />
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>
       <body className="bg-bg text-ink font-sans antialiased">
