@@ -85,7 +85,7 @@ Cloudflare Workers AI (bge-m3) ◄── Mac (записи) и Vercel/MCP (за�
 - [x] Команда `/del` (ответом на сообщение) и кнопка удаления: мягкое удаление (`deleted_at`) и событие `deleted`.
 - [x] Конфиг `launchd`-агента (`scripts/com.savebot.sync.plist.template` + `scripts/install_launchd.sh`): запуск при входе и каждые 15 минут, логи в `data/logs/`.
 - [x] Выключить `DEV_MODE` по умолчанию (`DEV_MODE=false`, `APP_MODE=sync` в `app/config.py` и `.env.example`).
-- [ ] Установить `launchd`-агент на Mac (`./scripts/install_launchd.sh`) после настройки Neon и Worker.
+- [x] Установить `launchd`-агент на Mac (`./scripts/install_launchd.sh`): `com.savebot.sync`, каждые 15 минут. Проверено: ссылка из Telegram прошла Worker → sync → Neon + R2.
 
 ### Этап 4. Обогащение
 - [x] После ingest: метаданные (`app/enrich/metadata.py` — OG-теги; для GitHub — API: описание, язык, звёзды, topics).
