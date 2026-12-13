@@ -72,7 +72,7 @@ function CaptureBlock({ entry }: { entry: Entry }) {
   return (
     <div className="rounded-ds-lg bg-fill p-4 space-y-3">
       <div className="space-y-0.5">
-        <p className="text-[15px] leading-5 font-semibold text-ink">Shelved: {formatCounts(counts)}</p>
+        <p className="text-[15px] leading-5 font-semibold text-ink">Saved {formatCounts(counts)}</p>
         {(source || firstLine) && (
           <p className="text-caption text-ink-muted line-clamp-2">
             {source ? `${source}${firstLine ? " · " : ""}` : ""}
@@ -142,7 +142,7 @@ export default function NewPage() {
               ))}
             </div>
           ) : entries.length === 0 ? (
-            <EmptyState icon={Inbox} title="Nothing yet" text="Forward a link, a post or an album to the bot — what it shelves shows up here." />
+            <EmptyState icon={Inbox} title="Nothing new yet" text="Forward a link, post or album to the bot. New saves show up here." />
           ) : (
             groups.map((g) => (
               <section key={g.day}>

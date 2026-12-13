@@ -11,7 +11,7 @@ import { fetchJson, useLiveItems, type Item } from "@/components/library";
 const PAGE = 60;
 
 const VIRTUAL: Record<string, { label: string; query: string; empty: string }> = {
-  review: { label: "Needs a shelf", query: "review=1", empty: "Nothing to sort: the bot was sure about every item." },
+  review: { label: "Needs a shelf", query: "review=1", empty: "Nothing to sort. The bot was sure about every item." },
   archive: { label: "Archive", query: "archived=archived", empty: "Things you archive show up here." },
 };
 
@@ -95,8 +95,8 @@ export default function ShelfPage({ params }: { params: Promise<{ id: string }> 
         ) : items.length === 0 ? (
           <EmptyState
             icon={id === "archive" ? Archive : id === "review" ? CheckCheck : shelf?.icon ?? Archive}
-            title={tag ? "Nothing with this topic" : "Empty"}
-            text={tag ? "Clear the filter to see the whole shelf." : virtual?.empty ?? "Forward a link to the bot and it will show up here."}
+            title={tag ? "Nothing with this topic" : "Nothing on this shelf yet"}
+            text={tag ? "Clear the filter to see the whole shelf." : virtual?.empty ?? "Forward a link or post to the bot to save it here."}
           />
         ) : (
           <>
@@ -116,7 +116,7 @@ export default function ShelfPage({ params }: { params: Promise<{ id: string }> 
                     setLoadingMore(false);
                   }}
                 >
-                  {loadingMore ? "Loading" : "Show more"}
+                  {loadingMore ? "Loading…" : "Show more"}
                 </Button>
               </div>
             )}

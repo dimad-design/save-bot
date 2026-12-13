@@ -239,7 +239,7 @@ function SearchScreen() {
         <div>
           <div className="max-w-[680px] mx-auto px-4 pt-6 pb-40">
             <h1 className="text-title text-ink">Find it again</h1>
-            <p className="mt-1 text-caption text-ink-muted">Describe what was in the picture or what the link was about.</p>
+            <p className="mt-1 text-caption text-ink-muted">Describe what’s in the picture or what the link is about.</p>
             <p className="mt-8 mb-2 text-label text-ink-secondary">Topics</p>
             {suggestions ? (
               suggestions.map((t) => <TopicRowItem key={t.name} topic={t} onClick={() => pickTopic(t.name)} />)
@@ -269,8 +269,8 @@ function SearchScreen() {
               ) : items.length === 0 ? (
                 <EmptyState
                   icon={SearchX}
-                  title="Nothing found"
-                  text="Try describing what was in the picture or what the link was about."
+                  title="No matches"
+                  text="Try other words, or describe what’s in the picture."
                 />
               ) : (
                 <>
@@ -293,7 +293,7 @@ function SearchScreen() {
                 {!topics ? (
                   <TopicSkeleton />
                 ) : topics.length === 0 ? (
-                  <EmptyState icon={Hash} title="No topics" text="No topic matches this search." />
+                  <EmptyState icon={Hash} title="No matching topics" text="Try one word, like “motion” or “ios”." />
                 ) : (
                   topics.map((t) => <TopicRowItem key={t.name} topic={t} onClick={() => pickTopic(t.name)} />)
                 )}
@@ -329,7 +329,7 @@ function SearchScreen() {
               value={query}
               autoFocus={!sp.get("tag")}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search for anything"
+              placeholder="Search your library"
               aria-label="Search"
               style={{ outline: "none" }}
               className="flex-1 min-w-0 bg-transparent text-[17px] text-ink placeholder:text-ink-muted outline-none [&::-webkit-search-cancel-button]:hidden"
@@ -376,7 +376,7 @@ function SearchScreen() {
         )}
       >
         <div className="h-14 px-4 flex items-center justify-between">
-          <p className="text-headline text-ink">Recents</p>
+          <p className="text-headline text-ink">Recent searches</p>
           {recents.length > 0 && (
             <button
               type="button"
@@ -386,13 +386,13 @@ function SearchScreen() {
               }}
               className="text-label text-ink-muted hover:text-ink"
             >
-              Clear
+              Clear all
             </button>
           )}
         </div>
         <div className="flex-1 overflow-y-auto px-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
           {recents.length === 0 ? (
-            <p className="px-2 pt-2 text-caption text-ink-muted">Your searches will show up here.</p>
+            <p className="px-2 pt-2 text-caption text-ink-muted">Your recent searches show up here.</p>
           ) : (
             recents.map((r) => (
               <div key={r} className="flex items-center gap-1 rounded-ds-md hover:bg-fill">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Archive, ChevronRight, Send, X } from "lucide-react";
 import { SHELVES, countLabel } from "@/lib/shelves";
-import { cx, Dot, EmptyState, ICON, IconButton, Skeleton } from "@/components/ui";
+import { Button, cx, Dot, EmptyState, ICON, IconButton, Skeleton } from "@/components/ui";
 import { GridSkeleton, ItemCard, MasonryGrid } from "@/components/ItemCard";
 import { OpenInSafari } from "@/components/OpenInSafari";
 import { fetchJson, useLiveItems, type Item } from "@/components/library";
@@ -230,11 +230,24 @@ function Feed({
         )}
 
         {error && !items ? (
-          <EmptyState icon={Send} title="Couldn’t load" text="Check your connection and try again." />
+          <EmptyState
+            icon={Send}
+            title="Couldn’t load your library"
+            text="Check your connection and try again."
+            action={
+              <Button variant="soft" onClick={() => load(0)}>
+                Try again
+              </Button>
+            }
+          />
         ) : !items ? (
           <GridSkeleton />
         ) : items.length === 0 ? (
-          <EmptyState icon={Send} title="Nothing here yet" text="Forward a link or a post to the bot and it will shelve it." />
+          <EmptyState
+            icon={Send}
+            title={type === "all" ? "Your library is empty" : "Nothing on this shelf yet"}
+            text="Forward a link or post to the bot to save it here."
+          />
         ) : (
           <MasonryGrid>
             {items.map((it) => (

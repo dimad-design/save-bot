@@ -446,7 +446,7 @@ export function Toast({
       )}
       <button
         type="button"
-        aria-label="Close"
+        aria-label="Dismiss"
         onClick={onClose}
         className="grid place-items-center h-9 w-9 rounded-pill opacity-70 shrink-0"
       >

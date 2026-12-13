@@ -197,7 +197,7 @@ export function ItemView({
       emit({ type: "updated", item: d.item });
       return d.item;
     } catch {
-      toast({ message: "Couldn’t save" });
+      toast({ message: "Couldn’t save. Try again." });
       return null;
     }
   };
@@ -216,7 +216,7 @@ export function ItemView({
     if (!updated) return;
     emit({ type: "removed", id: current.id });
     toast({
-      message: archived ? "Archived" : "Restored from archive",
+      message: archived ? "Moved to archive" : "Restored from archive",
       actionLabel: "Undo",
       ms: 8000,
       onAction: async () => {
@@ -235,12 +235,12 @@ export function ItemView({
     try {
       await fetchJson(`/api/items/${current.id}`, { method: "DELETE" });
     } catch {
-      toast({ message: "Couldn’t delete" });
+      toast({ message: "Couldn’t delete. Try again." });
       return;
     }
     emit({ type: "removed", id: current.id });
     toast({
-      message: "Deleted",
+      message: "Item deleted",
       actionLabel: "Undo",
       ms: 9000,
       onAction: async () => {
@@ -264,7 +264,7 @@ export function ItemView({
     navigator.clipboard
       .writeText(text)
       .then(() => toast({ message: done }))
-      .catch(() => toast({ message: "Couldn’t copy" }));
+      .catch(() => toast({ message: "Couldn’t copy. Try again." }));
 
   const share = async () => {
     if (!current.source_url) return;
@@ -328,7 +328,7 @@ export function ItemView({
             href={current.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Open source"
+            aria-label="Open original"
             className="pointer-events-auto grid place-items-center h-10 w-10 rounded-pill text-ink-secondary hover:text-ink"
           >
             <ArrowUpRight size={20} {...ICON} />
@@ -370,14 +370,14 @@ export function ItemView({
               <span className="mt-1.5">
                 <Dot />
               </span>
-              Not sure this belongs in {shelf?.label ?? current.item_type}.
+              The bot wasn’t sure this belongs in {shelf?.label ?? current.item_type}.
             </p>
             <div className="flex gap-2">
               <Button size="sm" icon={Check} onClick={() => patch({ needs_review: false })}>
-                Looks right
+                Keep in {shelf?.label ?? "this shelf"}
               </Button>
               <Button size="sm" variant="soft" icon={FolderInput} onClick={() => setShelfPicker(true)}>
-                Another shelf
+                Move
               </Button>
             </div>
           </div>
@@ -408,7 +408,7 @@ export function ItemView({
               className="flex-1 min-w-0 h-control-md px-3.5 rounded-ds-md bg-fill text-body text-ink placeholder:text-ink-muted outline-none focus:bg-panel focus:shadow-[inset_0_0_0_1px_var(--line-control)]"
             />
             <Button variant="primary" onClick={saveTags}>
-              Save
+              Save topics
             </Button>
           </div>
         ) : (
@@ -443,18 +443,18 @@ export function ItemView({
             className="inline-flex items-center justify-center gap-2 h-12 min-w-[148px] px-7 rounded-pill bg-primary text-primary-on text-label font-semibold shadow-float transition active:scale-[.98]"
           >
             <ExternalLink size={18} {...ICON} />
-            Open
+            Open original
           </a>
         ) : null}
-        <IconButton label="More" icon={MoreHorizontal} variant="glass" onClick={() => setMenu(true)} />
+        <IconButton label="More actions" icon={MoreHorizontal} variant="glass" onClick={() => setMenu(true)} />
       </div>
 
       <Sheet open={menu} onClose={() => setMenu(false)} label="Actions">
         <ActionList groups={actions.filter((g) => g.length)} />
       </Sheet>
 
-      <Sheet open={shelfPicker} onClose={() => setShelfPicker(false)} label="Shelf">
-        <p className="text-headline text-ink mb-3">Shelf</p>
+      <Sheet open={shelfPicker} onClose={() => setShelfPicker(false)} label="Move to shelf">
+        <p className="text-headline text-ink mb-3">Move to shelf</p>
         <ChipRow wrap>
           {SHELVES.map((s) => (
             <Chip key={s.id} pressed={s.id === current.item_type} onClick={() => setShelf(s.id)}>

@@ -31,7 +31,7 @@ export function OpenInSafari() {
       if (!res.ok) throw new Error();
       setUrl(((await res.json()) as { url: string }).url);
     } catch {
-      toast({ message: "Couldn’t make a link. Please try again." });
+      toast({ message: "Couldn’t create the link. Try again." });
     } finally {
       setBusy(false);
     }
@@ -49,7 +49,7 @@ export function OpenInSafari() {
     navigator.clipboard
       .writeText(url)
       .then(() => toast({ message: "Link copied — paste it into Safari" }))
-      .catch(() => toast({ message: "Couldn’t copy" }));
+      .catch(() => toast({ message: "Couldn’t copy. Try again." }));
 
   return (
     <>
@@ -80,13 +80,13 @@ export function OpenInSafari() {
         }
       >
         <div className="space-y-3 pb-2">
-          <h2 className="text-headline text-ink">Library on your Home Screen</h2>
+          <h2 className="text-headline text-ink">Add the library to your Home Screen</h2>
           <p className="text-body text-ink-secondary">
             The link opens the library in Safari, already signed in. There, tap Share → Add to Home Screen.
           </p>
           <p className="text-caption text-ink-muted">
-            The link works for 5 minutes. If it opens in Telegram’s own browser, tap the Safari icon there,
-            or copy the link and paste it into Safari.
+            The link expires in 5 minutes. If it opens inside Telegram, tap the Safari icon
+            or copy the link into Safari.
           </p>
         </div>
       </Sheet>

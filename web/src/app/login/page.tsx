@@ -37,12 +37,12 @@ export default function LoginPage() {
             router.replace("/");
           } else {
             const data = await res.json().catch(() => ({}));
-            setErrorMsg(data.error || "Access denied");
+            setErrorMsg(res.status === 403 ? "Only the library’s owner can sign in. Use the Telegram account that owns it." : "Couldn’t sign in right now. Try again later.");
             setStatus("error");
           }
         })
         .catch(() => {
-          setErrorMsg("Network error while signing in");
+          setErrorMsg("Couldn’t sign in. Check your connection and try again.");
           setStatus("error");
         });
       return;
@@ -61,13 +61,13 @@ export default function LoginPage() {
         } else {
           setErrorMsg(
             res.status === 403
-              ? "Telegram didn’t confirm the owner’s sign-in. Please try again."
+              ? "Only the library’s owner can sign in. Use the Telegram account that owns it."
               : "Sign-in isn’t working right now. Try again later."
           );
           setStatus("error");
         }
       } catch {
-        setErrorMsg("Network error while signing in");
+        setErrorMsg("Couldn’t sign in. Check your connection and try again.");
         setStatus("error");
       }
     };
@@ -92,7 +92,7 @@ export default function LoginPage() {
         );
         signIn(JSON.parse(json));
       } catch {
-        setErrorMsg("Telegram sent an unexpected response. Please try again.");
+        setErrorMsg("Telegram didn’t finish signing you in. Try again.");
         setStatus("error");
       }
       return;
@@ -109,13 +109,13 @@ export default function LoginPage() {
         </div>
         <div className="space-y-1.5">
           <h1 className="text-title text-ink">Save Library</h1>
-          <p className="text-body text-ink-muted">A personal library. Only the owner can sign in, with Telegram.</p>
+          <p className="text-body text-ink-muted">Your library of links and references. Only its owner can sign in.</p>
         </div>
 
         {status === "checking" && (
           <div className="flex items-center justify-center gap-2 py-3 text-label text-ink-secondary">
             <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />
-            <span>Checking sign-in</span>
+            <span>Signing you in…</span>
           </div>
         )}
 
