@@ -102,13 +102,13 @@ async def handle_capture(message: types.Message, bot: Bot, db_user: User, sessio
                 await status_msg.delete()
                 related_ids = sent_ids
             else:
-                text = item_card(saved.item) if saved.is_new else capture_summary([], [saved.item])
+                text = item_card(saved.item) if saved.is_new else capture_summary([], [saved.item], [saved.item] if saved.restored else None)
                 await status_msg.edit_text(text, parse_mode="HTML", reply_markup=item_keyboard(saved.item.id),
                                            disable_web_page_preview=True)
                 related_ids = [status_msg.message_id]
         else:
             await status_msg.edit_text(
-                capture_summary(outcome.new_items, outcome.duplicates),
+                capture_summary(outcome.new_items, outcome.duplicates, outcome.restored),
                 parse_mode="HTML",
                 reply_markup=capture_keyboard(outcome.capture.id),
                 disable_web_page_preview=True,

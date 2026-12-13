@@ -29,6 +29,15 @@ def test_normalize_url_merges_variants():
     assert normalize_url("https://example.com/p?id=1") != normalize_url("https://example.com/p?id=2")
 
 
+def test_normalize_url_instagram_post_variants_are_one_key():
+    key = normalize_url("https://www.instagram.com/p/ABC_1-x/?igsh=xyz")
+    assert key == "instagram.com/p/ABC_1-x"
+    for v in ("https://instagram.com/reel/ABC_1-x/", "https://instagram.com/reels/ABC_1-x",
+              "https://www.instagram.com/tv/ABC_1-x/", "https://instagram.com/some.user/p/ABC_1-x/"):
+        assert normalize_url(v) == key
+    assert normalize_url("https://instagram.com/reel/OTHER/") != key
+
+
 def test_noise_urls():
     assert is_noise_url("https://t.me/somechannel")
     assert is_noise_url("https://www.linkedin.com/in/someone/")
@@ -288,3 +297,58 @@ async def test_text_only_message_becomes_prompt_to_review(env, tmp_path):
     assert out.capture.kind == "text"
     captures = (await session.execute(select(Capture))).scalars().all()
     assert len(captures) == 1
+
+
+def _tg_photo(uid: str) -> list:
+    return [SimpleNamespace(file_unique_id=uid)]
+
+
+@pytest.mark.asyncio
+async def test_same_telegram_photo_sent_again_is_not_duplicated(env, tmp_path):
+    session, user = env
+    ingest = FakeIngest(tmp_path, FakeAdapter("telegram", lambda _: [_photo_raw(tmp_path, "p.jpg", "telegram")]))
+    await process_capture(_msg(None, photo=_tg_photo("AQADxyz"), message_id=1), None, session, user, ingest=ingest)
+    again = await process_capture(_msg(None, photo=_tg_photo("AQADxyz"), message_id=2), None, session, user, ingest=ingest)
+    other = await process_capture(_msg(None, photo=_tg_photo("AQADother"), message_id=3), None, session, user, ingest=ingest)
+    items = await _items(session)
+    assert len(items) == 2
+    assert items[0].url_key == "tg:AQADxyz"
+    assert again.new_items == [] and [i.id for i in again.duplicates] == [items[0].id]
+    assert other.new_items
+
+
+@pytest.mark.asyncio
+async def test_album_forwarded_again_from_any_photo_is_not_duplicated(env, tmp_path):
+    session, user = env
+    n = {"i": 0}
+
+    def raws(_):
+        n["i"] += 1
+        return [_photo_raw(tmp_path, f"a{n['i']}.jpg", "telegram")]
+
+    ingest = FakeIngest(tmp_path, FakeAdapter("telegram", raws))
+    for mid, uid in ((1, "u1"), (2, "u2")):
+        await process_capture(_msg(None, photo=_tg_photo(uid), media_group_id="g1", message_id=mid), None, session, user, ingest=ingest)
+    # Forwarded again as a new album; the second photo arrives first
+    for mid, uid in ((3, "u2"), (4, "u1")):
+        await process_capture(_msg(None, photo=_tg_photo(uid), media_group_id="g2", message_id=mid), None, session, user, ingest=ingest)
+    items = await _items(session)
+    assert len(items) == 1
+    assert items[0].meta_info["tg_files"] == ["u1", "u2"]
+    assert len(items[0].meta_info["gallery"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_archived_link_sent_again_comes_back_from_archive(env, tmp_path):
+    from datetime import datetime, timezone
+
+    session, user = env
+    ingest = FakeIngest(tmp_path)
+    await process_capture(_msg("https://github.com/owner/repo"), None, session, user, ingest=ingest)
+    item = (await _items(session))[0]
+    item.archived_at = datetime.now(timezone.utc)
+    await session.flush()
+    out = await process_capture(_msg("https://github.com/Owner/Repo/"), None, session, user, ingest=ingest)
+    assert out.new_items == [] and out.restored == [item]
+    assert item.archived_at is None
+    assert len(await _items(session)) == 1

@@ -81,6 +81,16 @@ def _has_media(message: Any) -> bool:
     return any(getattr(message, a, None) for a in ("photo", "video", "document", "animation", "audio", "voice"))
 
 
+def _tg_file_id(message: Any) -> Optional[str]:
+    """Telegram's stable id of the message's file: the same file forwarded again has the same id."""
+    photo = getattr(message, "photo", None)
+    media = photo[-1] if photo else None
+    for attr in ("video", "animation", "document", "audio", "voice"):
+        media = media or getattr(message, attr, None)
+    uid = getattr(media, "file_unique_id", None)
+    return uid if isinstance(uid, str) and uid else None
+
+
 def _text_without_urls(text: str) -> str:
     stripped = text
     for u in extract_urls_from_text(text):
@@ -94,6 +104,7 @@ class SavedResource:
     item: Item
     is_new: bool
     raws: List[RawItem] = field(default_factory=list)
+    restored: bool = False  # was in the archive, sent again -> back in the library
 
 
 @dataclass
@@ -109,6 +120,10 @@ class CaptureOutcome:
     @property
     def duplicates(self) -> List[Item]:
         return [s.item for s in self.saved if not s.is_new]
+
+    @property
+    def restored(self) -> List[Item]:
+        return [s.item for s in self.saved if s.restored]
 
     @property
     def counts(self) -> Dict[str, int]:
@@ -225,7 +240,11 @@ class CaptureProcessor:
             keep_post = False
 
         if keep_post:
-            await self._save_post(outcome, post_raws, post_url, post_text, user_text, is_media=post_is_media_platform or capture.platform == "telegram")
+            await self._save_post(
+                outcome, post_raws, post_url, post_text, user_text,
+                is_media=post_is_media_platform or capture.platform == "telegram",
+                tg_file=None if post_url else _tg_file_id(message),
+            )
         elif post_url and not resources and not prompts:
             # Text post we could not fetch and nothing extracted: save the link itself
             resources = [ExtractedResource(url=post_url)]
@@ -273,7 +292,25 @@ class CaptureProcessor:
         )
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
+    async def _find_by_tg_file(self, file_id: Optional[str]) -> Optional[Item]:
+        """A Telegram file already saved: the first file of a post or any photo of its album."""
+        if not file_id:
+            return None
+        found = await self._find_existing(f"tg:{file_id}")
+        if found:
+            return found
+        stmt = select(Item).where(
+            Item.user_id == self.user.id, Item.deleted_at.is_(None), Item.url_key.like("tg:%")
+        )
+        for item in (await self.session.execute(stmt)).scalars():
+            if file_id in ((item.meta_info or {}).get("tg_files") or []):
+                return item
+        return None
+
     async def _mark_seen_again(self, outcome: CaptureOutcome, item: Item) -> None:
+        restored = item.archived_at is not None
+        if restored:
+            item.archived_at = None
         meta = dict(item.meta_info or {})
         ids = list(meta.get("capture_ids") or ([item.capture_id] if item.capture_id else []))
         if outcome.capture.id not in ids:
@@ -282,9 +319,9 @@ class CaptureProcessor:
         item.meta_info = meta
         await self.repo.record_event(
             item_id=item.id, action="updated", source=self.event_source,
-            payload={"seen_again": True, "capture_id": outcome.capture.id},
+            payload={"seen_again": True, "capture_id": outcome.capture.id, "restored": restored},
         )
-        outcome.saved.append(SavedResource(item=item, is_new=False))
+        outcome.saved.append(SavedResource(item=item, is_new=False, restored=restored))
 
     def _new_item(self, outcome: CaptureOutcome, **kwargs: Any) -> Item:
         meta = dict(kwargs.pop("meta_info", None) or {})
@@ -332,15 +369,17 @@ class CaptureProcessor:
 
     async def _save_post(
         self, outcome: CaptureOutcome, raws: List[RawItem], post_url: Optional[str], post_text: str,
-        user_text: Optional[str], is_media: bool,
+        user_text: Optional[str], is_media: bool, tg_file: Optional[str] = None,
     ) -> None:
-        url_key = normalize_url(post_url)
-        existing = await self._find_existing(url_key)
+        url_key = normalize_url(post_url) or (f"tg:{tg_file}" if tg_file else None)
+        existing = await self._find_existing(url_key) or await self._find_by_tg_file(tg_file)
         if existing:
             await self._mark_seen_again(outcome, existing)
             return
         first = raws[0]
         meta = dict(first.metadata or {})
+        if tg_file:
+            meta["tg_files"] = [tg_file]
         item = self._new_item(
             outcome,
             title=first.title,
@@ -463,6 +502,9 @@ class CaptureProcessor:
             }])
             gallery.extend(stored)
             meta["gallery"] = gallery
+            file_id = _tg_file_id(message)
+            if file_id and item.url_key and item.url_key.startswith("tg:"):
+                meta["tg_files"] = list(meta.get("tg_files") or []) + [file_id]
             item.meta_info = meta
             item.file_size = (item.file_size or 0) + sum(int(s.get("size") or 0) for s in stored)
             await self.session.flush()

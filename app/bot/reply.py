@@ -47,9 +47,12 @@ def item_card(item: Item, limit: int = TEXT_LIMIT) -> str:
     return _cut("\n".join(lines), limit)
 
 
-def capture_summary(new_items: List[Item], duplicates: List[Item]) -> str:
+def capture_summary(new_items: List[Item], duplicates: List[Item], restored: Optional[List[Item]] = None) -> str:
+    restored_ids = {i.id for i in restored or []}
     if not new_items and duplicates:
         head = "♻️ <b>Уже в библиотеке</b>"
+        if restored_ids:
+            head += "\n📤 Вернул из архива: " + str(len(restored_ids))
         return "\n".join([head, ""] + [item_line(i) for i in duplicates[:15]])
     counts: dict = {}
     for it in new_items:
@@ -60,6 +63,8 @@ def capture_summary(new_items: List[Item], duplicates: List[Item]) -> str:
         lines.append(f"…и ещё {len(new_items) - 25}")
     if duplicates:
         lines += ["", f"♻️ Уже были в библиотеке: {len(duplicates)}"]
+        if restored_ids:
+            lines.append(f"📤 Вернул из архива: {len(restored_ids)}")
     return _cut("\n".join(lines), TEXT_LIMIT)
 
 

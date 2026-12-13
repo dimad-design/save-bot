@@ -78,6 +78,9 @@ def extract_message_urls(message: Any) -> List[str]:
     return result
 
 
+_IG_POST_RE = re.compile(r"^/(?:[A-Za-z0-9_.]+/)?(?:p|reels?|tv)/([A-Za-z0-9_-]+)")
+
+
 def normalize_url(url: Optional[str]) -> Optional[str]:
     """Stable key for duplicate detection: no scheme/www/fragment/tracking params/trailing slash."""
     if not url:
@@ -101,6 +104,11 @@ def normalize_url(url: Optional[str]) -> Optional[str]:
         (k, v) for k, v in parse_qsl(parts.query, keep_blank_values=False)
         if not k.lower().startswith("utm_") and k.lower() not in TRACKING_PARAMS
     ]
+    if host == "instagram.com":
+        # /p/X, /reel/X, /reels/X, /tv/X and /<user>/p/X are the same post
+        m = _IG_POST_RE.match(path)
+        if m:
+            path = f"/p/{m.group(1)}"
     if host in ("github.com", "instagram.com", "linkedin.com", "x.com", "twitter.com"):
         path = path.lower() if host == "github.com" else path
         query = []
