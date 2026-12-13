@@ -26,10 +26,12 @@ export function IconButton({
   href,
   onClick,
   badge,
+  tone,
   className,
 }: {
   label: string;
   icon: LucideIcon;
+  tone?: "danger";
   variant?: IconButtonVariant;
   size?: "sm" | "md";
   href?: string;
@@ -45,6 +47,7 @@ export function IconButton({
     variant === "plain" && "text-ink-muted hover:text-ink hover:bg-fill",
     variant === "glass" && "bg-glass backdrop-blur-glass shadow-float text-ink",
     variant === "outline" && "bg-panel text-ink shadow-[inset_0_0_0_1px_var(--line)] hover:bg-fill",
+    tone === "danger" && "!text-danger",
     className
   );
   const inner = (

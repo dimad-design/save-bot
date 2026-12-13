@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Archive, ArchiveRestore, Check, Copy, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { SHELVES, SHELF_BY_ID, hostOf, relativeDate } from "@/lib/shelves";
-import { ActionList, Button, Chip, ChipRow, Dot, IconButton, Sheet, type ActionItem } from "@/components/ui";
+import { Button, Chip, ChipRow, Dot, IconButton, Sheet } from "@/components/ui";
 import { fetchJson, useLibrary, type Item } from "@/components/library";
 import type { GalleryEntryDTO } from "@/lib/search";
 
@@ -184,27 +184,6 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
   const isPrompt = current.item_type === "prompt";
   const promptText = isPrompt ? current.description || current.summary : null;
 
-  const actions: ActionItem[][] = [
-    [
-      ...(current.source_url
-        ? [
-            {
-              label: "Скопировать ссылку",
-              icon: Copy,
-              onClick: () => copy(current.source_url!, "Ссылка скопирована"),
-            },
-          ]
-        : []),
-      { label: "Изменить темы", icon: Pencil, onClick: () => { setTagsInput(current.tags.join(", ")); setEditingTags(true); } },
-    ],
-    [
-      current.archived_at
-        ? { label: "Вернуть из архива", icon: ArchiveRestore, onClick: toggleArchive }
-        : { label: "В архив", icon: Archive, onClick: toggleArchive },
-    ],
-    [{ label: "Удалить", icon: Trash2, onClick: remove, tone: "danger" }],
-  ];
-
   return (
     <Sheet
       open
@@ -212,13 +191,41 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
       label={current.title || "Запись"}
       footer={
         current.source_url ? (
-          <Button variant="primary" size="lg" block href={current.source_url} external icon={ExternalLink}>
-            Открыть
-          </Button>
+          <div className="flex gap-2">
+            <div className="flex-1 min-w-0">
+              <Button variant="primary" size="lg" block href={current.source_url} external icon={ExternalLink}>
+                Перейти
+              </Button>
+            </div>
+            <div className="flex-1 min-w-0">
+              <Button size="lg" block icon={Copy} onClick={() => copy(current.source_url!, "Ссылка скопирована")}>
+                Скопировать ссылку
+              </Button>
+            </div>
+          </div>
         ) : undefined
       }
     >
       <Media item={current} />
+
+      <div className="flex items-center justify-end gap-2 mb-3">
+        <IconButton
+          label="Изменить темы"
+          icon={Pencil}
+          variant="outline"
+          onClick={() => {
+            setTagsInput(current.tags.join(", "));
+            setEditingTags(true);
+          }}
+        />
+        <IconButton
+          label={current.archived_at ? "Вернуть из архива" : "В архив"}
+          icon={current.archived_at ? ArchiveRestore : Archive}
+          variant="outline"
+          onClick={toggleArchive}
+        />
+        <IconButton label="Удалить" icon={Trash2} variant="outline" tone="danger" onClick={remove} />
+      </div>
 
       <div className="space-y-1 mb-4">
         <h2 className="text-headline text-ink">{current.title || host || "Без названия"}</h2>
@@ -303,7 +310,6 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
         </ChipRow>
       </div>
 
-      <ActionList groups={actions.filter((g) => g.length)} />
     </Sheet>
   );
 }
