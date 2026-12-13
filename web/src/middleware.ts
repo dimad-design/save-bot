@@ -13,6 +13,9 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
     pathname === "/manifest.json" ||
+    pathname === "/favicon.png" ||
+    pathname === "/apple-touch-icon.png" ||
+    pathname.startsWith("/icons/") ||
     pathname === "/login" ||
     pathname.startsWith("/api/auth/")
   ) {
