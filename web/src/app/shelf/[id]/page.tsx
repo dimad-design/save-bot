@@ -11,7 +11,7 @@ import { fetchJson, useLiveItems, type Item } from "@/components/library";
 const PAGE = 60;
 
 const VIRTUAL: Record<string, { label: string; query: string; empty: string }> = {
-  review: { label: "Check", query: "review=1", empty: "The agent is sure about every shelf." },
+  review: { label: "Needs a shelf", query: "review=1", empty: "Nothing to sort: the bot was sure about every item." },
   archive: { label: "Archive", query: "archived=archived", empty: "Things you archive show up here." },
 };
 

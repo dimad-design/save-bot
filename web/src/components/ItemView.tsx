@@ -318,7 +318,7 @@ export function ItemView({
       {/* top bar */}
       <div
         data-chrome
-        className="sticky top-0 z-10 flex items-center justify-between px-3 pt-[calc(8px+env(safe-area-inset-top))] pb-2 pointer-events-none"
+        className="sticky top-0 z-10 flex items-center justify-between px-3 pt-[var(--top)] pb-2 pointer-events-none"
       >
         <span className="pointer-events-auto">
           <IconButton label="Back" icon={ChevronLeft} variant="glass" onClick={onRequestClose} />

@@ -208,11 +208,11 @@ function SearchScreen() {
   return (
     <div className="min-h-[100lvh] bg-bg">
       {/* top */}
-      <div className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] bg-gradient-to-b from-bg from-70% to-transparent pb-2">
-        <div className="max-w-page mx-auto h-14 px-2 md:px-6 flex items-center gap-2">
+      <div className="sticky top-0 z-20 pt-[var(--top)] bg-gradient-to-b from-bg from-70% to-transparent pb-2">
+        <div className="max-w-page mx-auto h-12 px-2 md:px-6 grid grid-cols-[40px_1fr_40px] items-center gap-2">
           <IconButton label="Recent searches" icon={Clock} variant="plain" onClick={() => setRecentsOpen(true)} />
           {active && (
-            <div role="tablist" className="flex-1 flex justify-center gap-6">
+            <div role="tablist" className="min-w-0 flex justify-center gap-6">
               {["Items", ...(showTopicsTab ? ["Topics"] : [])].map((label, i) => (
                 <button
                   key={label}
@@ -230,6 +230,7 @@ function SearchScreen() {
               ))}
             </div>
           )}
+          <span aria-hidden />
         </div>
       </div>
 
@@ -370,7 +371,7 @@ function SearchScreen() {
         aria-label="Recent searches"
         aria-hidden={!recentsOpen}
         className={cx(
-          "fixed top-0 bottom-edge left-0 z-50 w-[min(86vw,360px)] bg-panel shadow-pop flex flex-col pt-[env(safe-area-inset-top)] transition-transform duration-300 ease-ds",
+          "fixed top-0 bottom-edge left-0 z-50 w-[min(86vw,360px)] bg-panel shadow-pop flex flex-col pt-[var(--top)] transition-transform duration-300 ease-ds",
           recentsOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

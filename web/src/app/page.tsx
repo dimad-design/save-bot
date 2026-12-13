@@ -193,7 +193,7 @@ function Feed({
       style={!active ? { transform: "translateY(var(--sy, 0px))" } : undefined}
     >
       <div
-        className="max-w-page mx-auto px-4 md:px-8 pt-[calc(env(safe-area-inset-top)+72px)] pb-nav"
+        className="max-w-page mx-auto px-4 md:px-8 pt-[calc(var(--top)+72px)] pb-nav"
         style={!active && savedY ? { transform: `translateY(${-savedY}px)` } : undefined}
       >
         {woke && (
@@ -205,7 +205,7 @@ function Feed({
               >
                 <Dot />
                 <span className="flex-1 text-body text-ink">
-                  Check the shelf for {review} {review === 1 ? "item" : "items"}
+                  {review} {review === 1 ? "item needs" : "items need"} a shelf
                 </span>
                 <ChevronRight size={20} {...ICON} className="text-ink-muted" />
               </Link>
@@ -369,7 +369,7 @@ export default function HomePage() {
     <>
       <header
         className={cx(
-          "fixed inset-x-0 top-0 z-20 pt-[calc(env(safe-area-inset-top)+6px)] pb-3 bg-gradient-to-b from-bg from-70% to-transparent transition-transform duration-300 ease-ds",
+          "fixed inset-x-0 top-0 z-20 pt-[var(--top)] pb-3 bg-gradient-to-b from-bg from-70% to-transparent transition-transform duration-300 ease-ds",
           headerHidden && "-translate-y-full"
         )}
       >

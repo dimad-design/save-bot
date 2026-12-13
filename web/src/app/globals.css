@@ -146,6 +146,8 @@ body {
  */
 :root {
   --vb: 0px;
+  /* Headers start below the status bar and the blur iOS draws under it. */
+  --top: calc(env(safe-area-inset-top) + 18px);
   --nav-bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px));
 }
 
