@@ -111,7 +111,8 @@ Cloudflare Workers AI (bge-m3) ◄── Mac (записи) и Vercel/MCP (за�
 - [x] Задеплоить `web/` на Vercel (проект `save-bot-web`, https://save-bot-web.vercel.app, деплой из CLI из корня репо: `npx vercel deploy --prod`, Root Directory проекта = `web`), env-переменные заполнены, `WEBAPP_URL` в `.env`, кнопка меню бота «Библиотека» ведёт на сайт.
 - [x] Вход из обычного браузера: в @BotFather `/setdomain` → `save-bot-web.vercel.app` (без этого Login Widget не покажется; Mini App в Telegram работает и так).
 - [ ] Смысловой поиск на Vercel: завести `CF_ACCOUNT_ID` и `CF_AI_TOKEN` (Workers AI), сейчас работает полнотекстовый.
-- [ ] Автодеплой по push: подключить GitHub-репо к проекту в Vercel (Vercel не получил доступ к приватному репо при создании).
+- [x] Автодеплой: репо подключено к Vercel, каждый push в `main` выкладывает сайт (Root Directory = `web`).
+- [x] Иконки и манифест — можно поставить на домашний экран.
 
 ### Этап 6. MCP для агента
 - [x] MCP-эндпоинт `web/src/app/api/mcp/route.ts` на том же Vercel-проекте, доступ по Bearer-токену (`MCP_BEARER_TOKEN`).
