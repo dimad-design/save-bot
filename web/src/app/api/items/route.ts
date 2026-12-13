@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       type,
       tags,
       archived,
+      review: sp.get("review") === "1",
       limit: Number.isFinite(limit) ? limit : 30,
       offset: Number.isFinite(offset) ? offset : 0,
     });

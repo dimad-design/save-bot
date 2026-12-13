@@ -1,10 +1,38 @@
 import { getSql, ItemRow } from "@/lib/db";
 import { getPresignedMediaUrl } from "@/lib/r2";
 
-export interface EnrichedItemDTO extends Omit<ItemRow, "storage_key" | "thumb_key"> {
+export interface GalleryEntryDTO {
+  url: string | null;
+  thumb_url: string | null;
+  kind: "video" | "image";
+  ratio: number | null;
+}
+
+export interface EnrichedItemDTO
+  extends Omit<ItemRow, "storage_key" | "thumb_key" | "meta_info"> {
   tags: string[];
   media_url: string | null;
   thumb_url: string | null;
+  kind: "video" | "image" | "page";
+  ratio: number | null;
+  gallery_count: number;
+  gallery?: GalleryEntryDTO[];
+  note: string | null;
+  author: string | null;
+}
+
+type Meta = Record<string, unknown> & {
+  width?: number;
+  height?: number;
+  gallery?: { key?: string; thumb_key?: string | null; kind?: string; mime?: string; width?: number; height?: number }[];
+  user_note?: string;
+  author?: string;
+};
+
+function ratioOf(w: unknown, h: unknown): number | null {
+  const wn = Number(w);
+  const hn = Number(h);
+  return wn > 0 && hn > 0 ? Math.round((wn / hn) * 1000) / 1000 : null;
 }
 
 export async function embedQuery(text: string): Promise<number[] | null> {
@@ -34,25 +62,54 @@ export async function embedQuery(text: string): Promise<number[] | null> {
   }
 }
 
-export async function hydrateItems(rows: ItemRow[]): Promise<EnrichedItemDTO[]> {
+export async function hydrateItems(
+  rows: ItemRow[],
+  opts: { gallery?: boolean } = {}
+): Promise<EnrichedItemDTO[]> {
   return Promise.all(
     rows.map(async (row) => {
+      const meta = (row.meta_info ?? {}) as Meta;
+      const hasFile = Boolean(row.storage_key);
+      const isVideo = (row.mime_type || "").startsWith("video/");
+      const isImage = (row.mime_type || "").startsWith("image/");
+      const kind: EnrichedItemDTO["kind"] = hasFile && isVideo ? "video" : hasFile && isImage ? "image" : "page";
       const [media_url, thumb_url] = await Promise.all([
-        getPresignedMediaUrl(row.storage_key, 900),
-        getPresignedMediaUrl(row.thumb_key, 900),
+        hasFile && kind !== "page" ? getPresignedMediaUrl(row.storage_key, 3600) : Promise.resolve(null),
+        getPresignedMediaUrl(row.thumb_key, 3600),
       ]);
+      const rawGallery = Array.isArray(meta.gallery) ? meta.gallery : [];
+      let gallery: GalleryEntryDTO[] | undefined;
+      if (opts.gallery && rawGallery.length > 1) {
+        gallery = await Promise.all(
+          rawGallery.map(async (g) => {
+            const gVideo = g.kind === "video" || (g.mime || "").startsWith("video/");
+            const [url, thumb] = await Promise.all([
+              getPresignedMediaUrl(g.key, 3600),
+              getPresignedMediaUrl(g.thumb_key, 3600),
+            ]);
+            return { url, thumb_url: thumb, kind: gVideo ? "video" : "image", ratio: ratioOf(g.width, g.height) } as GalleryEntryDTO;
+          })
+        );
+      }
       const tags = row.tags_text
         ? row.tags_text
             .split(/\s+/)
             .map((t) => t.trim())
             .filter(Boolean)
         : [];
-      const { storage_key: _sk, thumb_key: _tk, ...rest } = row;
+      const { storage_key: _sk, thumb_key: _tk, meta_info: _mi, ...rest } = row;
       return {
         ...rest,
+        needs_review: Boolean(row.needs_review),
         tags,
         media_url,
         thumb_url,
+        kind,
+        ratio: ratioOf(meta.width, meta.height) ?? ratioOf(rawGallery[0]?.width, rawGallery[0]?.height),
+        gallery_count: rawGallery.length,
+        gallery,
+        note: typeof meta.user_note === "string" ? meta.user_note : null,
+        author: typeof meta.author === "string" ? meta.author : null,
       };
     })
   );
@@ -63,6 +120,7 @@ export interface SearchParams {
   type?: string;
   tags?: string[];
   archived?: "active" | "archived" | "all";
+  review?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -84,6 +142,10 @@ export async function searchLibraryItems(params: SearchParams): Promise<{
     conditions.push("i.archived_at IS NOT NULL");
   } else if (params.archived !== "all") {
     conditions.push("i.archived_at IS NULL");
+  }
+
+  if (params.review) {
+    conditions.push("i.needs_review = true");
   }
 
   if (params.type && params.type !== "all") {
@@ -110,7 +172,7 @@ export async function searchLibraryItems(params: SearchParams): Promise<{
     i.id, i.user_id, i.title, i.summary, i.description, i.item_type,
     i.storage_key, i.thumb_key, i.source_url, i.source_platform,
     i.file_size, i.mime_type, i.meta_info, i.tags_text, i.status,
-    i.archived_at, i.deleted_at, i.created_at
+    i.capture_id, i.needs_review, i.archived_at, i.deleted_at, i.created_at
   `;
 
   if (!query) {

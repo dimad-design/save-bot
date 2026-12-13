@@ -1,10 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import { Inter } from "next/font/google";
+import { LibraryProvider } from "@/components/library";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin", "cyrillic"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Save Library",
-  description: "Personal media & bookmarks library",
+  description: "Личная библиотека ссылок и референсов",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -18,20 +27,20 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#09090b",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0b" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className="dark">
+    <html lang="ru" className={`dark ${inter.variable}`} suppressHydrationWarning>
       <head>
-        <Script
-          src="https://telegram.org/js/telegram-web-app.js"
-          strategy="beforeInteractive"
-        />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>
-      <body className="bg-surface text-zinc-100 antialiased selection:bg-indigo-500/30">
-        {children}
+      <body className="bg-bg text-ink font-sans antialiased">
+        <LibraryProvider>{children}</LibraryProvider>
       </body>
     </html>
   );

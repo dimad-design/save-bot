@@ -52,7 +52,7 @@ export async function GET(
     `SELECT id, user_id, title, summary, description, item_type,
             storage_key, thumb_key, source_url, source_platform,
             file_size, mime_type, meta_info, tags_text, status,
-            archived_at, deleted_at, created_at
+            capture_id, needs_review, archived_at, deleted_at, created_at
      FROM items WHERE id = $1 LIMIT 1`,
     [id]
   )) as ItemRow[];
@@ -60,7 +60,7 @@ export async function GET(
   if (!rows[0]) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  const [item] = await hydrateItems(rows);
+  const [item] = await hydrateItems(rows, { gallery: true });
   return NextResponse.json({ item });
 }
 
@@ -86,6 +86,7 @@ export async function PATCH(
     item_type?: string;
     tags?: string[];
     archived?: boolean;
+    needs_review?: boolean;
   };
   try {
     body = await request.json();
@@ -110,9 +111,14 @@ export async function PATCH(
   if (typeof body.item_type === "string") {
     const t = body.item_type.trim().toLowerCase();
     if ((FIXED_ITEM_TYPES as readonly string[]).includes(t)) {
-      await sql("UPDATE items SET item_type = $1 WHERE id = $2", [t, id]);
+      await sql("UPDATE items SET item_type = $1, needs_review = false WHERE id = $2", [t, id]);
       changes.item_type = t;
     }
+  }
+
+  if (body.needs_review === false) {
+    await sql("UPDATE items SET needs_review = false WHERE id = $1", [id]);
+    changes.needs_review = false;
   }
 
   if (Array.isArray(body.tags)) {
@@ -138,11 +144,11 @@ export async function PATCH(
     `SELECT id, user_id, title, summary, description, item_type,
             storage_key, thumb_key, source_url, source_platform,
             file_size, mime_type, meta_info, tags_text, status,
-            archived_at, deleted_at, created_at
+            capture_id, needs_review, archived_at, deleted_at, created_at
      FROM items WHERE id = $1 LIMIT 1`,
     [id]
   )) as ItemRow[];
-  const [item] = await hydrateItems(refreshed);
+  const [item] = await hydrateItems(refreshed, { gallery: true });
   return NextResponse.json({ item });
 }
 

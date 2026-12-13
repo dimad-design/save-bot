@@ -15,7 +15,7 @@ export async function POST(
      RETURNING id, user_id, title, summary, description, item_type,
                storage_key, thumb_key, source_url, source_platform,
                file_size, mime_type, meta_info, tags_text, status,
-               archived_at, deleted_at, created_at`,
+               capture_id, needs_review, archived_at, deleted_at, created_at`,
     [id]
   )) as ItemRow[];
 

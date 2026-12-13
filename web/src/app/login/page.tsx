@@ -88,34 +88,27 @@ export default function LoginPage() {
   }, [router]);
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-6">
-      <div className="w-full max-w-sm rounded-2xl bg-surface-card border border-surface-border p-6 text-center space-y-5">
-        <div className="mx-auto w-12 h-12 rounded-xl bg-zinc-800 flex items-center justify-center">
-          <Lock className="w-6 h-6 text-zinc-200" />
+    <main className="min-h-dvh flex items-center justify-center p-6 bg-bg-subtle">
+      <div className="w-full max-w-sm rounded-ds-2xl bg-panel shadow-card p-8 text-center space-y-6">
+        <div className="mx-auto grid place-items-center h-14 w-14 rounded-pill bg-fill text-ink-secondary">
+          <Lock size={24} strokeWidth={1.75} />
         </div>
         <div className="space-y-1.5">
-          <h1 className="text-lg font-semibold text-zinc-100">Личная библиотека</h1>
-          <p className="text-sm text-zinc-400">
-            Приватный доступ только для владельца через Telegram
-          </p>
+          <h1 className="text-title text-ink">Save Library</h1>
+          <p className="text-body text-ink-muted">Личная библиотека. Вход только для владельца через Telegram.</p>
         </div>
 
         {status === "checking" && (
-          <div className="flex items-center justify-center gap-2 py-4 text-sm text-zinc-300">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Проверяю подпись Telegram...</span>
+          <div className="flex items-center justify-center gap-2 py-3 text-label text-ink-secondary">
+            <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />
+            <span>Проверяю вход</span>
           </div>
         )}
 
-        <div
-          ref={widgetRef}
-          className={status === "widget" ? "flex justify-center pt-2" : "hidden"}
-        />
+        <div ref={widgetRef} className={status === "widget" ? "flex justify-center" : "hidden"} />
 
         {status === "error" && (
-          <div className="rounded-xl bg-red-950/50 border border-red-900/60 p-3 text-sm text-red-300">
-            {errorMsg}
-          </div>
+          <div className="rounded-ds-lg bg-danger-soft p-3 text-label text-danger">{errorMsg}</div>
         )}
       </div>
     </main>
