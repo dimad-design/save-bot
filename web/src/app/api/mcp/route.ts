@@ -21,8 +21,8 @@ const MCP_TOOLS = [
         query: { type: "string", description: "Search query text" },
         type: {
           type: "string",
-          enum: ["repo", "inspiration", "tool", "article", "video", "read-later"],
-          description: "Optional fixed item type filter",
+          enum: ["repo", "skill", "prompt", "component", "resource", "media", "read"],
+          description: "Optional shelf filter",
         },
         tags: {
           type: "array",

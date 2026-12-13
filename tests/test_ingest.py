@@ -108,38 +108,3 @@ async def test_ingest_manager_with_storage_and_db(tmp_path):
     await engine.dispose()
 
 
-def test_build_caption():
-    from app.bot.handlers.links import _build_caption
-    from app.db.models import Item
-    from app.ingest.base import RawItem
-
-    item = Item(
-        id="test-123",
-        user_id="user-1",
-        title="My Cool Video",
-        description="Here is the detailed description of this video.",
-        item_type="video",
-        storage_key="user-1/test-123/video.mp4",
-        source_platform="linkedin",
-        file_size=1024 * 1024 * 5, # 5 MB
-        meta_info={"author": "John Doe"},
-    )
-    raw = RawItem(
-        filename="video.mp4",
-        mime_type="video/mp4",
-        item_type="video",
-        media_bytes=b"123",
-        title="My Cool Video",
-        description="Here is the detailed description of this video.",
-        source_url="https://linkedin.com/posts/123",
-        source_platform="linkedin",
-        file_size=1024 * 1024 * 5,
-        metadata={"author": "John Doe"},
-    )
-
-    caption = _build_caption(item, raw)
-    assert "🎬 <b>My Cool Video</b>" in caption
-    assert "Here is the detailed description" in caption
-    assert "💾 <b>Сохранено:</b> LinkedIn • 👤 John Doe • 5.00 МБ" in caption
-    assert len(caption) <= 1024
-

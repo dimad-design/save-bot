@@ -21,12 +21,9 @@ def webapp_open_keyboard(webapp_url: str) -> InlineKeyboardMarkup:
 
 def item_actions_keyboard(item_id: str) -> InlineKeyboardMarkup:
     """Action buttons attached to a newly saved or viewed item."""
-    builder = InlineKeyboardBuilder()
-    builder.row(
-        InlineKeyboardButton(text="📁 В коллекцию", callback_data=f"col_add:{item_id}"),
-        InlineKeyboardButton(text="🗑 Удалить", callback_data=f"del_item:{item_id}"),
-    )
-    return builder.as_markup()
+    from app.bot.reply import item_keyboard
+
+    return item_keyboard(item_id)
 
 
 def collections_selection_keyboard(
@@ -65,17 +62,9 @@ def library_keyboard(
             )
         )
     for item in items:
-        badge = {
-            "repo": "🐙",
-            "inspiration": "✨",
-            "tool": "🛠",
-            "article": "📰",
-            "video": "🎬",
-            "read-later": "🔖",
-            "photo": "🖼",
-            "document": "📄",
-            "audio": "🎵",
-        }.get(item.item_type, "📦")
+        from app.capture.shelves import SHELF_ICONS
+
+        badge = SHELF_ICONS.get(item.item_type, "📦")
         title = item.title or "Без названия"
         if len(title) > 30:
             title = title[:27] + "..."

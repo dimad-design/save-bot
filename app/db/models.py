@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, List, Optional
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     DateTime,
     FetchedValue,
@@ -28,14 +29,31 @@ except ImportError:  # pragma: no cover
     PgVector = None  # type: ignore
 
 
-FIXED_ITEM_TYPES = (
-    "repo",
-    "inspiration",
-    "tool",
-    "article",
-    "video",
-    "read-later",
+# Library shelves (what a resource IS). Order = display order.
+SHELVES = (
+    "repo",       # code repository that is not a skill or a component
+    "skill",      # agent skills, plugins, MCP servers
+    "prompt",     # prompt text, often extracted from a post
+    "component",  # UI libraries and single UI components
+    "resource",   # websites, services, tools
+    "media",      # images and videos (references)
+    "read",       # articles, posts, threads
 )
+FIXED_ITEM_TYPES = SHELVES
+
+# Old item_type values -> shelf
+LEGACY_TYPE_TO_SHELF = {
+    "inspiration": "media",
+    "video": "media",
+    "photo": "media",
+    "gallery": "media",
+    "audio": "media",
+    "tool": "resource",
+    "article": "read",
+    "read-later": "read",
+    "document": "read",
+}
+
 
 EVENT_ACTIONS = (
     "added",
@@ -166,9 +184,10 @@ class Item(Base):
     title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Fixed library type (repo, inspiration, tool, article, video, read-later) or legacy media type
-    item_type: Mapped[str] = mapped_column(String(50), default="inspiration", index=True)
-    storage_key: Mapped[str] = mapped_column(String(1000), nullable=False)
+    # Shelf (see SHELVES)
+    item_type: Mapped[str] = mapped_column(String(50), default="resource", index=True)
+    # Primary media file in R2; None for link-only resources (repo, prompt, ...)
+    storage_key: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
     thumb_key: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
     source_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True, index=True)
     source_platform: Mapped[str] = mapped_column(String(50), default="direct")
@@ -177,6 +196,14 @@ class Item(Base):
     meta_info: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     tags_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="stored")  # pending, stored, enriched
+    # Capture (message) this resource was first extracted from
+    capture_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("captures.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # Normalized URL used to merge duplicates
+    url_key: Mapped[Optional[str]] = mapped_column(Text, nullable=True, index=True)
+    # The agent was unsure about the shelf / content: show "Проверить" in the app
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     archived_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     search_tsv: Mapped[Optional[str]] = mapped_column(
@@ -195,6 +222,31 @@ class Item(Base):
 
     def __repr__(self) -> str:
         return f"<Item(id={self.id}, type={self.item_type}, platform={self.source_platform}, title={self.title})>"
+
+
+class Capture(Base):
+    """One incoming message (link, post, forwarded collection, media) the resources were extracted from."""
+
+    __tablename__ = "captures"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # link | post | collection | media | text
+    kind: Mapped[str] = mapped_column(String(32), default="link")
+    text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    source_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Forwarded-from channel / author name
+    source_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    platform: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    chat_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    message_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    media_group_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    # {"counts": {"repo": 2, ...}, "item_ids": [...], "duplicates": [...]}
+    result: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    def __repr__(self) -> str:
+        return f"<Capture(id={self.id}, kind={self.kind}, url={self.source_url})>"
 
 
 class Event(Base):

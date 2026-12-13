@@ -5,7 +5,6 @@ from PIL import Image
 
 from app.ingest.adapters.social import SocialMediaAdapter
 from app.ingest.media_utils import probe_video_metadata, ensure_jpeg_thumbnail, get_ffmpeg_bin, get_ffprobe_bin, parse_duration_seconds
-from app.bot.handlers.links import _build_caption
 from app.db.models import Item
 from app.ingest.base import RawItem
 
@@ -21,39 +20,6 @@ def test_youtube_platform_detection():
     # Shorts links
     assert adapter._detect_platform("https://www.youtube.com/shorts/3dZ_nO2l6Yg") == "youtube_shorts"
     assert adapter._detect_platform("https://youtube.com/shorts/abc123xyz") == "youtube_shorts"
-
-
-def test_youtube_caption_naming():
-    # Regular YouTube video
-    item_yt = Item(
-        id="yt-1",
-        user_id="user-1",
-        title="Widescreen Tech Video",
-        description="Detailed review of new tech",
-        item_type="video",
-        storage_key="user-1/yt-1/video.mp4",
-        source_platform="youtube",
-        file_size=1024 * 1024 * 35,
-    )
-    caption_yt = _build_caption(item_yt)
-    assert "YouTube" in caption_yt
-    assert "YouTube Shorts" not in caption_yt
-    assert "💾 <b>Сохранено:</b> YouTube" in caption_yt
-
-    # YouTube Shorts video
-    item_shorts = Item(
-        id="shorts-1",
-        user_id="user-1",
-        title="Quick Lifehack",
-        description="Quick vertical hack",
-        item_type="video",
-        storage_key="user-1/shorts-1/video.mp4",
-        source_platform="youtube_shorts",
-        file_size=1024 * 1024 * 8,
-    )
-    caption_shorts = _build_caption(item_shorts)
-    assert "YouTube Shorts" in caption_shorts
-    assert "💾 <b>Сохранено:</b> YouTube Shorts" in caption_shorts
 
 
 def test_video_metadata_probe_and_thumbnail(tmp_path: Path):

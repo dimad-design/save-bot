@@ -121,6 +121,11 @@ async def fetch_og_metadata(url: str, timeout: float = 10.0) -> Dict[str, Any]:
                 or _meta("twitter:description", "name")
             )
             og_site = _meta("og:site_name")
+            og_image = _meta("og:image") or _meta("twitter:image", "name") or _meta("twitter:image:src", "name")
+            if og_image and og_image.startswith("//"):
+                og_image = "https:" + og_image
+            elif og_image and og_image.startswith("/"):
+                og_image = f"{parsed.scheme}://{parsed.netloc}{og_image}"
 
             result: Dict[str, Any] = {}
             if og_title:
@@ -129,6 +134,8 @@ async def fetch_og_metadata(url: str, timeout: float = 10.0) -> Dict[str, Any]:
                 result["og_description"] = og_desc[:600]
             if og_site:
                 result["og_site_name"] = og_site[:120]
+            if og_image and og_image.startswith("http"):
+                result["og_image"] = og_image[:1000]
             return result
     except Exception as err:
         logger.debug(f"OG fetch failed for {url}: {err}")
@@ -141,6 +148,11 @@ async def fetch_url_metadata(url: Optional[str]) -> Dict[str, Any]:
         return {}
     gh = await fetch_github_repo_metadata(url)
     if gh:
-        return {"github": gh}
+        meta: Dict[str, Any] = {"github": gh}
+        # GitHub social preview card is a good thumbnail for the repo card
+        og = await fetch_og_metadata(url)
+        if og:
+            meta["og"] = og
+        return meta
     og = await fetch_og_metadata(url)
     return {"og": og} if og else {}

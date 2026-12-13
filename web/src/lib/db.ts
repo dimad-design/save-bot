@@ -1,12 +1,13 @@
 import { neon } from "@neondatabase/serverless";
 
 export const FIXED_ITEM_TYPES = [
-  "inspiration",
   "repo",
-  "tool",
-  "article",
-  "video",
-  "read-later",
+  "skill",
+  "prompt",
+  "component",
+  "resource",
+  "media",
+  "read",
 ] as const;
 
 export type FixedItemType = (typeof FIXED_ITEM_TYPES)[number];
@@ -18,7 +19,7 @@ export interface ItemRow {
   summary: string | null;
   description: string | null;
   item_type: string;
-  storage_key: string;
+  storage_key: string | null;
   thumb_key: string | null;
   source_url: string | null;
   source_platform: string;
@@ -27,6 +28,8 @@ export interface ItemRow {
   meta_info: Record<string, unknown> | null;
   tags_text: string | null;
   status: string;
+  capture_id?: string | null;
+  needs_review?: boolean;
   archived_at: string | null;
   deleted_at: string | null;
   created_at: string;

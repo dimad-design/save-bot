@@ -76,7 +76,9 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def init_db() -> None:
-    """Initialize database tables."""
+    """Create tables for local SQLite only; PostgreSQL schema is managed by Alembic."""
+    if engine.dialect.name == "postgresql":
+        return
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

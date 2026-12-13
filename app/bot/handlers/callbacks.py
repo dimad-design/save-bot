@@ -6,9 +6,18 @@ from aiogram.fsm.state import State, StatesGroup
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import User
+from app.db.models import SHELVES, Capture, Item, User
 from app.db.repository import Repository
 from app.storage import get_storage_provider
+from app.bot.reply import (
+    capture_keyboard,
+    capture_summary,
+    fix_list_keyboard,
+    item_card,
+    item_keyboard,
+    shelves_keyboard,
+)
+from app.capture.shelves import SHELF_LABELS
 from app.bot.keyboards.inline import (
     collections_selection_keyboard,
     confirm_delete_keyboard,
@@ -143,6 +152,14 @@ async def cb_del_confirm(
     # Soft delete in DB + append 'deleted' event (R2 files purged after retention window)
     await repo.soft_delete_item(item_id=item.id, user_id=db_user.id, source="bot")
 
+    # Collection summary: keep the message and re-render it without the deleted item
+    if item.capture_id and callback.message:
+        capture = await repo.session.get(Capture, item.capture_id)
+        if capture and len((capture.result or {}).get("item_ids") or []) > 1:
+            await _refresh_capture_message(callback, repo, capture)
+            await callback.answer(f"🗑 «{short_title}» перемещён в корзину (30 дн.).", show_alert=False)
+            return
+
     # Delete all associated messages from the Telegram chat (user's link, bot's card, media files)
     meta = dict(item.meta_info or {})
     chat_message_ids = set(meta.get("chat_message_ids", []))
@@ -234,3 +251,124 @@ async def cb_dismiss(callback: types.CallbackQuery) -> None:
 async def cb_noop(callback: types.CallbackQuery) -> None:
     """No operation."""
     await callback.answer()
+
+
+# ---------- Shelves ----------
+
+async def _capture_items(repo: Repository, capture: Capture) -> tuple[list[Item], list[Item]]:
+    result = capture.result or {}
+    new_items: list[Item] = []
+    for iid in result.get("item_ids") or []:
+        it = await repo.session.get(Item, iid)
+        if it is not None and it.deleted_at is None:
+            new_items.append(it)
+    dups: list[Item] = []
+    for iid in result.get("duplicate_ids") or []:
+        it = await repo.session.get(Item, iid)
+        if it is not None and it.deleted_at is None:
+            dups.append(it)
+    return new_items, dups
+
+
+async def _refresh_capture_message(callback: types.CallbackQuery, repo: Repository, capture: Capture) -> None:
+    new_items, dups = await _capture_items(repo, capture)
+    if not new_items and not dups:
+        try:
+            await callback.message.delete()
+        except Exception:
+            pass
+        return
+    try:
+        await callback.message.edit_text(
+            capture_summary(new_items, dups), parse_mode="HTML",
+            reply_markup=capture_keyboard(capture.id), disable_web_page_preview=True,
+        )
+    except Exception as err:
+        logger.debug(f"Could not refresh capture message: {err}")
+
+
+def _is_collection_message(item: Item, capture: Capture | None) -> bool:
+    return bool(capture and len((capture.result or {}).get("item_ids") or []) > 1)
+
+
+@router.callback_query(F.data.startswith("fix:"))
+async def cb_fix(callback: types.CallbackQuery, db_user: User, repo: Repository) -> None:
+    capture_id = callback.data.split(":", 1)[1]
+    capture = await repo.session.get(Capture, capture_id)
+    if not capture or capture.user_id != db_user.id:
+        await callback.answer("Не нашёл это сообщение в библиотеке.", show_alert=True)
+        return
+    new_items, _ = await _capture_items(repo, capture)
+    await callback.message.edit_reply_markup(reply_markup=fix_list_keyboard(new_items, capture.id))
+    await callback.answer("Выбери, что переложить")
+
+
+@router.callback_query(F.data.startswith("fix_done:"))
+async def cb_fix_done(callback: types.CallbackQuery) -> None:
+    capture_id = callback.data.split(":", 1)[1]
+    await callback.message.edit_reply_markup(reply_markup=capture_keyboard(capture_id))
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shelf_menu:"))
+async def cb_shelf_menu(callback: types.CallbackQuery, db_user: User, repo: Repository) -> None:
+    item_id = callback.data.split(":", 1)[1]
+    item = await repo.get_item_by_id(item_id=item_id, user_id=db_user.id)
+    if not item:
+        await callback.answer("Материал не найден.", show_alert=True)
+        return
+    await callback.message.edit_reply_markup(reply_markup=shelves_keyboard(item.id, item.item_type))
+    await callback.answer(f"Сейчас: {SHELF_LABELS.get(item.item_type, item.item_type)}")
+
+
+@router.callback_query(F.data.startswith("shelf_back:"))
+async def cb_shelf_back(callback: types.CallbackQuery, db_user: User, repo: Repository) -> None:
+    item_id = callback.data.split(":", 1)[1]
+    item = await repo.get_item_by_id(item_id=item_id, user_id=db_user.id)
+    capture = await repo.session.get(Capture, item.capture_id) if item and item.capture_id else None
+    if item and _is_collection_message(item, capture):
+        new_items, _ = await _capture_items(repo, capture)
+        await callback.message.edit_reply_markup(reply_markup=fix_list_keyboard(new_items, capture.id))
+    else:
+        await callback.message.edit_reply_markup(reply_markup=item_keyboard(item_id))
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shelf_set:"))
+async def cb_shelf_set(callback: types.CallbackQuery, db_user: User, repo: Repository) -> None:
+    _, item_id, shelf = callback.data.split(":", 2)
+    if shelf not in SHELVES:
+        await callback.answer("Неизвестная полка.", show_alert=True)
+        return
+    item = await repo.get_item_by_id(item_id=item_id, user_id=db_user.id)
+    if not item:
+        await callback.answer("Материал не найден.", show_alert=True)
+        return
+    old = item.item_type
+    item.item_type = shelf
+    item.needs_review = False
+    await repo.record_event(item_id=item.id, action="updated", source="bot",
+                            payload={"item_type": shelf, "previous_item_type": old})
+    await repo.session.flush()
+
+    capture = await repo.session.get(Capture, item.capture_id) if item.capture_id else None
+    if _is_collection_message(item, capture):
+        new_items, dups = await _capture_items(repo, capture)
+        try:
+            await callback.message.edit_text(
+                capture_summary(new_items, dups), parse_mode="HTML",
+                reply_markup=fix_list_keyboard(new_items, capture.id), disable_web_page_preview=True,
+            )
+        except Exception as err:
+            logger.debug(f"Could not refresh capture message: {err}")
+    else:
+        try:
+            if callback.message.caption is not None:
+                await callback.message.edit_caption(caption=item_card(item, limit=1024), parse_mode="HTML",
+                                                    reply_markup=item_keyboard(item.id))
+            else:
+                await callback.message.edit_text(item_card(item), parse_mode="HTML",
+                                                 reply_markup=item_keyboard(item.id), disable_web_page_preview=True)
+        except Exception as err:
+            logger.debug(f"Could not refresh item card: {err}")
+    await callback.answer(f"Переложил в «{SHELF_LABELS[shelf]}»")

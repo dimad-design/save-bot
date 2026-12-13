@@ -50,8 +50,14 @@ def test_hashtag_and_note_extraction_and_priority():
     )
     merged = _merge_user_overrides(llm_res, user_hashtags=["repo", "custom-tag"])
     assert merged.item_type == "repo"
-    assert merged.tags[:2] == ["repo", "custom-tag"]
-    assert "ui" in merged.tags
+    # shelf hashtags pick the shelf and are not kept as topic tags
+    assert merged.tags[:2] == ["custom-tag", "ui"]
+    assert "repo" not in merged.tags
+
+    # legacy LLM type maps onto a shelf
+    legacy = _merge_user_overrides(EnrichmentResult(item_type="article", tags=[]), user_hashtags=[])
+    assert legacy.item_type == "read"
+    assert _merge_user_overrides(EnrichmentResult(item_type="x", tags=[]), user_hashtags=["скилл"]).item_type == "skill"
 
 
 @pytest.mark.asyncio

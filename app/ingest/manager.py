@@ -66,6 +66,56 @@ class IngestManager:
                 logger.warning(f"Error checking adapter {adapter.name}: {e}")
         return None
 
+    async def fetch_raw(self, input_data: IngestInput) -> Tuple[Optional[str], List[RawItem]]:
+        """Run the matching adapter without storing anything. Returns (adapter_name, raw items)."""
+        adapter = await self.find_adapter(input_data)
+        if not adapter:
+            return None, []
+        logger.info(f"Fetching via adapter: {adapter.name}")
+        return adapter.name, (await adapter.fetch(input_data) or [])
+
+    async def store_media(self, raw_items: List[RawItem], user_id: str, item_id: str) -> List[dict]:
+        """Upload every media file of ONE resource. Returns one dict per stored file, primary first."""
+        stored: List[dict] = []
+        for raw_item in raw_items:
+            media_source = raw_item.media_path or raw_item.media_bytes
+            if not media_source:
+                continue
+            if raw_item.item_type == "video" and raw_item.media_path and raw_item.media_path.exists():
+                try:
+                    if not all(raw_item.metadata.get(k) for k in ("width", "height", "duration")):
+                        meta = probe_video_metadata(raw_item.media_path)
+                        for k in ("width", "height", "duration"):
+                            if meta.get(k) and not raw_item.metadata.get(k):
+                                raw_item.metadata[k] = meta[k]
+                    raw_item.thumb_path = ensure_jpeg_thumbnail(raw_item.thumb_path, raw_item.media_path)
+                except Exception as probe_err:
+                    logger.debug(f"Could not probe video {raw_item.filename}: {probe_err}")
+
+            key = await self.storage.save(user_id=user_id, item_id=item_id, filename=raw_item.filename, data=media_source)
+            thumb_key: Optional[str] = None
+            if raw_item.thumb_path and raw_item.thumb_path.exists() and raw_item.thumb_path != raw_item.media_path:
+                thumb_key = await self.storage.save(
+                    user_id=user_id, item_id=item_id, filename=f"thumb_{raw_item.thumb_path.name}", data=raw_item.thumb_path
+                )
+            elif raw_item.thumb_bytes:
+                thumb_key = await self.storage.save(
+                    user_id=user_id, item_id=item_id, filename=f"thumb_{len(stored)}.jpg", data=raw_item.thumb_bytes
+                )
+            stored.append(
+                {
+                    "key": key,
+                    "thumb_key": thumb_key,
+                    "kind": raw_item.item_type,
+                    "mime": raw_item.mime_type,
+                    "size": raw_item.file_size,
+                    "width": raw_item.metadata.get("width"),
+                    "height": raw_item.metadata.get("height"),
+                    "duration": raw_item.metadata.get("duration"),
+                }
+            )
+        return stored
+
     async def ingest(
         self,
         input_data: IngestInput,

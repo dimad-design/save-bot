@@ -39,12 +39,13 @@ interface TagCount {
 
 const ITEM_TYPES = [
   { id: "all", label: "Все" },
-  { id: "inspiration", label: "Inspiration" },
-  { id: "repo", label: "Repo" },
-  { id: "tool", label: "Tool" },
-  { id: "article", label: "Article" },
-  { id: "video", label: "Video" },
-  { id: "read-later", label: "Read later" },
+  { id: "repo", label: "Репо" },
+  { id: "skill", label: "Скиллы" },
+  { id: "prompt", label: "Промпты" },
+  { id: "component", label: "Компоненты" },
+  { id: "resource", label: "Ресурсы" },
+  { id: "media", label: "Медиа" },
+  { id: "read", label: "Читать" },
 ] as const;
 
 export function LibraryApp() {

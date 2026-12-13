@@ -6,7 +6,7 @@ from loguru import logger
 
 from app.bot.middlewares.db import DatabaseMiddleware
 from app.bot.middlewares.user import UserMiddleware
-from app.bot.handlers import commands, links, media, callbacks
+from app.bot.handlers import commands, capture, callbacks
 
 
 def create_dispatcher() -> Dispatcher:
@@ -17,11 +17,10 @@ def create_dispatcher() -> Dispatcher:
     dp.update.outer_middleware(DatabaseMiddleware())
     dp.update.outer_middleware(UserMiddleware())
 
-    # Include Routers (Order matters: commands first, then links and media, then callbacks)
+    # Order matters: commands, then callbacks (incl. FSM text input), then the catch-all capture handler
     dp.include_router(commands.router)
-    dp.include_router(links.router)
-    dp.include_router(media.router)
     dp.include_router(callbacks.router)
+    dp.include_router(capture.router)
 
     logger.info("Dispatcher configured with all routers and middlewares.")
     return dp
