@@ -103,18 +103,25 @@ function TopicRow({
 
 /* ---------- one feed (a pane of the pager) ---------- */
 
+/**
+ * The active feed scrolls with the document (iOS home-screen apps clip fixed
+ * layers short of the bottom edge, document content they draw edge to edge).
+ * Inactive feeds are a screen tall, held where the viewport is (--sy) and
+ * showing the spot you left them at, so a swipe reveals them in place.
+ */
 function Feed({
   type,
+  active,
   awake,
   review,
-  onScrollY,
+  savedY,
 }: {
   type: string;
+  active: boolean;
   awake: boolean;
   review: number;
-  onScrollY: (y: number) => void;
+  savedY: number;
 }) {
-  const paneRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [tag, setTag] = useState("");
   const [items, setItems] = useState<Item[] | null>(null);
@@ -162,30 +169,33 @@ function Feed({
     }
   );
 
-  // Infinite scroll inside the pane.
+  // Infinite scroll (only the active feed is on screen).
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || !hasMore) return;
+    if (!el || !hasMore || !active) return;
     const io = new IntersectionObserver(
       (entries) => entries[0].isIntersecting && items && load(items.length),
-      { root: paneRef.current, rootMargin: "800px 0px" }
+      { rootMargin: "1000px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, items, load]);
+  }, [hasMore, items, load, active]);
 
   const chooseTag = (t: string) => {
     setTag(t);
-    paneRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
     <div
-      ref={paneRef}
-      onScroll={(e) => onScrollY(e.currentTarget.scrollTop)}
-      className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain"
+      aria-hidden={!active}
+      className={cx("w-full shrink-0 snap-start snap-always", !active && "h-[100lvh] overflow-hidden")}
+      style={!active ? { transform: "translateY(var(--sy, 0px))" } : undefined}
     >
-      <div className="max-w-page mx-auto px-4 md:px-8 pt-[calc(env(safe-area-inset-top)+72px)] pb-nav">
+      <div
+        className="max-w-page mx-auto px-4 md:px-8 pt-[calc(env(safe-area-inset-top)+72px)] pb-nav"
+        style={!active && savedY ? { transform: `translateY(${-savedY}px)` } : undefined}
+      >
         {woke && (
           <>
             {type === "all" && review > 0 && (
@@ -243,10 +253,14 @@ function Feed({
 export default function HomePage() {
   const [shelves, setShelves] = useState<ShelvesResponse | null>(null);
   const [active, setActive] = useState(0);
+  const [lit, setLit] = useState(0); // tab highlighted while swiping
   const [headerHidden, setHeaderHidden] = useState(false);
+  const [savedY, setSavedY] = useState<Record<number, number>>({});
   const pagerRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const lastY = useRef<Record<number, number>>({});
+  const activeRef = useRef(0);
+  const restoreY = useRef<number | null>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const restored = useRef(false);
 
   const loadShelves = useCallback(() => {
@@ -262,6 +276,49 @@ export default function HomePage() {
     ...(shelves ? SHELVES.filter((s) => shelves.shelves[s.id]?.count) : []).map((s) => ({ id: s.id, label: s.label })),
   ];
 
+  // Inactive feeds follow the viewport; the header hides on scroll down.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        pagerRef.current?.style.setProperty("--sy", `${y}px`);
+        if (y < 40) setHeaderHidden(false);
+        else if (y > lastY + 6) setHeaderHidden(true);
+        else if (y < lastY - 6) setHeaderHidden(false);
+        lastY = y;
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  const settle = (i: number) => {
+    const prev = activeRef.current;
+    if (i === prev) return;
+    const y = window.scrollY;
+    setSavedY((m) => {
+      restoreY.current = m[i] ?? 0;
+      return { ...m, [prev]: y };
+    });
+    activeRef.current = i;
+    setActive(i);
+  };
+
+  // Same frame as the swap: jump the document to where the new feed was.
+  useLayoutEffect(() => {
+    if (restoreY.current === null) return;
+    window.scrollTo(0, restoreY.current);
+    pagerRef.current?.style.setProperty("--sy", `${restoreY.current}px`);
+    restoreY.current = null;
+  }, [active]);
+
   // Back on Home: the tab you were on.
   useLayoutEffect(() => {
     if (!shelves || restored.current) return;
@@ -270,24 +327,28 @@ export default function HomePage() {
     const i = saved ? tabs.findIndex((t) => t.id === saved) : -1;
     if (i > 0 && pagerRef.current) {
       pagerRef.current.scrollLeft = i * pagerRef.current.clientWidth;
+      activeRef.current = i;
       setActive(i);
+      setLit(i);
     }
   }, [shelves]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!restored.current) return;
     sessionStorage.setItem(TAB_KEY, tabs[active]?.id ?? "all");
-    const tab = tabsRef.current?.children[active] as HTMLElement | undefined;
-    tab?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     setHeaderHidden(false);
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const tab = tabsRef.current?.children[lit] as HTMLElement | undefined;
+    tab?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [lit]);
 
   const goTo = (i: number) => {
     const pager = pagerRef.current;
     if (!pager) return;
     if (i === active) {
-      // Tap on the current tab: back to the top.
-      (pager.children[i] as HTMLElement | undefined)?.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     pager.scrollTo({ left: i * pager.clientWidth, behavior: "smooth" });
@@ -296,29 +357,23 @@ export default function HomePage() {
   const onPagerScroll = () => {
     const pager = pagerRef.current;
     if (!pager) return;
-    const i = Math.round(pager.scrollLeft / pager.clientWidth);
-    if (i !== active) setActive(i);
-  };
-
-  // Header hides while scrolling down and comes back on scroll up.
-  const onScrollY = (i: number) => (y: number) => {
-    const prev = lastY.current[i] ?? 0;
-    lastY.current[i] = y;
-    if (i !== active) return;
-    if (y < 40) setHeaderHidden(false);
-    else if (y > prev + 6) setHeaderHidden(true);
-    else if (y < prev - 6) setHeaderHidden(false);
+    const at = () => Math.round(pager.scrollLeft / pager.clientWidth);
+    setLit(at());
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => {
+      if (Math.abs(pager.scrollLeft - at() * pager.clientWidth) < 2) settle(at());
+    }, 90);
   };
 
   return (
     <>
       <header
         className={cx(
-          "fixed inset-x-0 top-0 z-20 bg-glass backdrop-blur-glass pt-[calc(env(safe-area-inset-top)+6px)] transition-transform duration-300 ease-ds",
+          "fixed inset-x-0 top-0 z-20 pt-[calc(env(safe-area-inset-top)+6px)] pb-3 bg-gradient-to-b from-bg from-70% to-transparent transition-transform duration-300 ease-ds",
           headerHidden && "-translate-y-full"
         )}
       >
-        <div className="max-w-page mx-auto h-14 pl-4 pr-2 md:pl-8 md:pr-6 flex items-center gap-2">
+        <div className="max-w-page mx-auto h-12 pl-4 pr-2 md:pl-8 md:pr-6 flex items-center gap-2">
           <div
             ref={tabsRef}
             role="tablist"
@@ -330,11 +385,11 @@ export default function HomePage() {
                 key={t.id}
                 type="button"
                 role="tab"
-                aria-selected={i === active}
+                aria-selected={i === lit}
                 onClick={() => goTo(i)}
                 className={cx(
                   "shrink-0 h-10 text-[17px] leading-none font-semibold whitespace-nowrap transition-colors duration-200",
-                  i === active ? "text-ink" : "text-ink-muted hover:text-ink-secondary"
+                  i === lit ? "text-ink" : "text-ink-muted hover:text-ink-secondary"
                 )}
               >
                 {t.label}
@@ -353,15 +408,16 @@ export default function HomePage() {
       <div
         ref={pagerRef}
         onScroll={onPagerScroll}
-        className="app-screen flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar overscroll-x-contain"
+        className="flex items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar overscroll-x-contain min-h-[100lvh]"
       >
         {tabs.map((t, i) => (
           <Feed
             key={t.id}
             type={t.id}
-            awake={Math.abs(i - active) <= 1}
+            active={i === active}
+            awake={Math.abs(i - lit) <= 1 || i === active}
             review={shelves?.review ?? 0}
-            onScrollY={onScrollY(i)}
+            savedY={savedY[i] ?? 0}
           />
         ))}
       </div>

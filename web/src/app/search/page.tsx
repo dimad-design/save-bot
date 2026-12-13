@@ -93,7 +93,6 @@ function SearchScreen() {
   const router = useRouter();
   const sp = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
-  const pagerRef = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardInset();
 
   const [query, setQuery] = useState(sp.get("q") ?? "");
@@ -176,8 +175,8 @@ function SearchScreen() {
   );
 
   const goTab = (i: number) => {
-    const pager = pagerRef.current;
-    if (pager) pager.scrollTo({ left: i * pager.clientWidth, behavior: "smooth" });
+    setTab(i);
+    window.scrollTo(0, 0);
   };
 
   const pickTopic = (name: string) => {
@@ -207,9 +206,9 @@ function SearchScreen() {
   }, [showTopicsTab]);
 
   return (
-    <div className="app-screen bg-bg flex flex-col">
+    <div className="min-h-[100lvh] bg-bg">
       {/* top */}
-      <div className="shrink-0 pt-[env(safe-area-inset-top)]">
+      <div className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] bg-gradient-to-b from-bg from-70% to-transparent pb-2">
         <div className="max-w-page mx-auto h-14 px-2 md:px-6 flex items-center gap-2">
           <IconButton label="Recent searches" icon={Clock} variant="plain" onClick={() => setRecentsOpen(true)} />
           {active && (
@@ -236,7 +235,7 @@ function SearchScreen() {
 
       {/* body */}
       {!active ? (
-        <div className="flex-1 overflow-y-auto">
+        <div>
           <div className="max-w-[680px] mx-auto px-4 pt-6 pb-40">
             <h1 className="text-title text-ink">Find it again</h1>
             <p className="mt-1 text-caption text-ink-muted">Describe what was in the picture or what the link was about.</p>
@@ -249,12 +248,8 @@ function SearchScreen() {
           </div>
         </div>
       ) : (
-        <div
-          ref={pagerRef}
-          onScroll={(e) => setTab(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-          className="flex-1 min-h-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar overscroll-x-contain"
-        >
-          <div className="h-full w-full shrink-0 snap-start overflow-y-auto">
+        <>
+          <div hidden={tab !== 0}>
             <div className="max-w-page mx-auto px-4 md:px-8 pt-2 pb-40">
               {tag && (
                 <div className="mb-3">
@@ -292,7 +287,7 @@ function SearchScreen() {
             </div>
           </div>
           {showTopicsTab && (
-            <div className="h-full w-full shrink-0 snap-start overflow-y-auto">
+            <div hidden={tab !== 1}>
               <div className="max-w-[680px] mx-auto px-4 pt-2 pb-40">
                 {!topics ? (
                   <TopicSkeleton />
@@ -304,7 +299,7 @@ function SearchScreen() {
               </div>
             </div>
           )}
-        </div>
+        </>
       )}
 
       {/* bottom input */}

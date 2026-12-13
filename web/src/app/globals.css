@@ -140,9 +140,9 @@ body {
 }
 
 /*
- * iOS 26 home-screen apps lay out fixed elements in a viewport that is short
- * by the top safe area, leaving a dead band at the bottom. --vb is that gap
- * (set by a script in <head>, 0 elsewhere); fixed layers extend by it.
+ * iOS 26 home-screen apps clip fixed layers short of the bottom edge while
+ * the document draws edge to edge, so screens scroll the document and fixed
+ * layers are kept to bars and overlays. --vb stays 0 unless a fix needs it.
  */
 :root {
   --vb: 0px;

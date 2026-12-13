@@ -243,7 +243,7 @@ export function SearchLink() {
 
 export function TopBar({ children }: { children: ReactNode }) {
   return (
-    <header className="sticky top-0 z-20 bg-glass backdrop-blur-glass pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+6px)] pb-2 bg-gradient-to-b from-bg from-70% to-transparent">
       <div className="max-w-page mx-auto h-14 px-4 md:px-8 flex items-center gap-2">{children}</div>
     </header>
   );
