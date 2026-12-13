@@ -108,13 +108,16 @@ Cloudflare Workers AI (bge-m3) ◄── Mac (записи) и Vercel/MCP (за�
 - [x] Действия: архив / из архива, мягкое удаление с «Отменить» (`/api/items/[id]/restore`), правка тегов и типа; каждое действие пишет событие в `events` с `source=web`.
 - [x] Кнопка «Открыть библиотеку» в боте (`web_app` кнопка в `/start`, `/library` и menu button через `WEBAPP_URL`).
 - [x] Mobile-first, тёмная тема, PWA-манифест, медиа-превью в сетке для inspiration.
-- [ ] Задеплоить `web/` на Vercel, заполнить env-переменные (`web/.env.example`) и прописать `WEBAPP_URL` в `.env`.
+- [x] Задеплоить `web/` на Vercel (проект `save-bot-web`, https://save-bot-web.vercel.app, деплой из CLI: `cd web && npx vercel deploy --prod`), env-переменные заполнены, `WEBAPP_URL` в `.env`, кнопка меню бота «Библиотека» ведёт на сайт.
+- [ ] Вход из обычного браузера: в @BotFather `/setdomain` → `save-bot-web.vercel.app` (без этого Login Widget не покажется; Mini App в Telegram работает и так).
+- [ ] Смысловой поиск на Vercel: завести `CF_ACCOUNT_ID` и `CF_AI_TOKEN` (Workers AI), сейчас работает полнотекстовый.
+- [ ] Автодеплой по push: подключить GitHub-репо к проекту в Vercel (Vercel не получил доступ к приватному репо при создании).
 
 ### Этап 6. MCP для агента
 - [x] MCP-эндпоинт `web/src/app/api/mcp/route.ts` на том же Vercel-проекте, доступ по Bearer-токену (`MCP_BEARER_TOKEN`).
 - [x] Инструменты: `search(query, type?, tags?, limit)`, `get(id)`, `recent(limit)`, `changes_since(timestamp)` (из `events`), `archive`, `delete`.
 - [x] Удалённые записи по умолчанию не попадают в `search`, но видны в `changes_since`.
-- [ ] Подключить `https://<vercel-domain>/api/mcp` в Claude как кастомный коннектор.
+- [ ] Подключить `https://save-bot-web.vercel.app/api/mcp` в Claude как кастомный коннектор (токен — `MCP_BEARER_TOKEN` в `.env`, на Vercel уже задан и проверен).
 
 ### Этап 7. Разбор сообщений и полки (UX, решено 2026-12-13)
 Принцип: делаем самый простой вариант, правим, когда увидим в работе.
