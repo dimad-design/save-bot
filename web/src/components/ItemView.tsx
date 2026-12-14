@@ -18,7 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { SHELVES, SHELF_BY_ID, hostOf, relativeDate } from "@/lib/shelves";
-import { ActionList, Button, Chip, ChipRow, Dot, ICON, IconButton, Sheet, type ActionItem } from "@/components/ui";
+import { ActionList, Button, Chip, ChipRow, Dot, ICON, IconButton, Sheet, useScrollLock, type ActionItem } from "@/components/ui";
 import { fetchJson, useLibrary, type Item } from "@/components/library";
 import type { GalleryEntryDTO } from "@/lib/search";
 
@@ -176,15 +176,12 @@ export function ItemView({
     return () => window.removeEventListener("popstate", close);
   }, [close]);
 
+  useScrollLock(true);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !menu && !shelfPicker && onRequestClose();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [onRequestClose, menu, shelfPicker]);
 
   const patch = async (body: Record<string, unknown>) => {

@@ -322,6 +322,26 @@ export function BottomNav() {
   );
 }
 
+/* ---------- scroll lock ---------- */
+
+let scrollLocks = 0;
+
+/**
+ * Holds the page still while an overlay is up. Overlays stack (a sheet over the
+ * item view), so they share one count; each saving and restoring `overflow` by
+ * itself can leave the page locked after everything is closed.
+ */
+export function useScrollLock(locked: boolean) {
+  useEffect(() => {
+    if (!locked) return;
+    scrollLocks++;
+    document.body.style.overflow = "hidden";
+    return () => {
+      if (--scrollLocks === 0) document.body.style.overflow = "";
+    };
+  }, [locked]);
+}
+
 /* ---------- Sheet ---------- */
 
 export function Sheet({
@@ -337,16 +357,13 @@ export function Sheet({
   footer?: ReactNode;
   label: string;
 }) {
+  useScrollLock(open);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
   if (!open) return null;
