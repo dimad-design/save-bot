@@ -10,11 +10,15 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
+/** The owner's name for this library, so a client knows what "mylib" points to. */
+const MCP_INSTRUCTIONS =
+  'This is the user\'s personal Save Library, which they call "mylib". When they say "mylib" or "mylib mcp", look here first. Use archive or delete only when they ask for it explicitly.';
+
 const MCP_TOOLS = [
   {
     name: "search",
     description:
-      "Search the personal library using full-text, trigram, and (when enabled) semantic vector search. Soft-deleted items are excluded.",
+      'Search the user\'s personal library ("mylib") using full-text, trigram, and (when enabled) semantic vector search. Soft-deleted items are excluded.',
     inputSchema: {
       type: "object",
       properties: {
@@ -285,6 +289,7 @@ export async function POST(request: NextRequest) {
       protocolVersion: "2024-11-05",
       capabilities: { tools: {} },
       serverInfo: { name: "save-bot-library", version: "1.0.0" },
+      instructions: MCP_INSTRUCTIONS,
     });
   }
 
