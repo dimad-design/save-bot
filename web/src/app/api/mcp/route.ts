@@ -320,16 +320,11 @@ export async function POST(request: NextRequest) {
   return jsonRpcError(id, -32601, `Method not found: ${method}`);
 }
 
-export async function GET(request: NextRequest) {
-  const expected = process.env.MCP_BEARER_TOKEN ?? "";
-  const authHeader = request.headers.get("authorization") ?? "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  if (!expected || !timingSafeEqualString(token, expected)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  return NextResponse.json({
-    name: "save-bot-library",
-    protocol: "mcp-jsonrpc-http",
-    tools: MCP_TOOLS.map((t) => t.name),
-  });
+/**
+ * Streamable HTTP clients open GET for a server-to-client SSE stream. This server has none,
+ * and the spec says to answer 405 then. Any other answer (a 200 with JSON) makes clients
+ * treat the stream as dropped and reconnect at once, several times a second, forever.
+ */
+export function GET() {
+  return new NextResponse(null, { status: 405, headers: { Allow: "POST" } });
 }
